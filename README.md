@@ -173,6 +173,7 @@ try {
 |---------|---------|
 | `completed` | The run finished; `outcome` holds the Flow's outcome. |
 | `awaiting_review` | Held for a human reviewer. The person sees the "Under review" screen. The final decision arrives later by webhook (`flow_run.completed`). |
+| `pending` | With `pendingReason: 'awaiting_observation'`: the person set up an address check (an address observation step). The phone confirms the address over the next few nights, or the person checks in; the decision arrives later by webhook. See [Address checks](#address-checks-human-at-address). |
 | `cancelled` | The person left the run. |
 | `errored` | A step failed and the Flow ended in error. |
 | `abandoned` | The run timed out without the person finishing. |
@@ -289,6 +290,125 @@ once, then finish once), `not_found`, `unavailable`, `network_error`, `timeout` 
 once by the SDK already), `invalid_config`, `cancelled`. The app is never told the score;
 read it on your server with `GET /v1/device-checks/:id`. Needs native SDKs iOS 4.13.1 and
 Android 4.15.0 or later (this package pins newer ones).
+
+## Address checks (Human at Address)
+
+A Flow with an address observation step confirms over a few nights that a person
+lives (or trades) at the address they gave. After the setup screens, `runFlow`
+resolves with `state: 'pending'` and `pendingReason: 'awaiting_observation'`; the
+decision reaches your server by webhook later. `UseSenseAddress` shows the check's
+progress, stops it, and handles the reminder links.
+
+> **Availability.** The address module ships in the native SDKs Android 4.18.0 and
+> iOS 4.16.0, which are not released yet. Until a release of this package pins
+> them, the address bridge is compiled only when you opt in (Android
+> `useSenseAddress=true` in `android/gradle.properties`; iOS
+> `USESENSE_ADDRESS=1 pod install`) against a native SDK that has the module.
+> Without it every `UseSenseAddress` call behaves as if no check ran on the phone,
+> and the native lines below compile and do nothing.
+
+### 1. The two native lines (required)
+
+`configure` must run in **native code at launch**, not from JavaScript: the OS
+restarts or relaunches your app in the background for the module's location
+events, geofences and background tasks, with no JS runtime, and the module
+registers its handlers there. It does nothing when no address check runs.
+
+**Android**, `android/app/src/main/java/.../MainApplication.kt`, in `onCreate`
+after `super.onCreate()` (import `com.usesense.reactnative.RNUseSenseAddress`):
+
+```kotlin
+RNUseSenseAddress.configure(this, "yourscheme")   // or configure(this) without reminder links
+```
+
+**iOS**, `ios/<App>/AppDelegate.mm`, in `application:didFinishLaunchingWithOptions:`
+before it returns (`#import "RNUseSenseAddress.h"` at the top):
+
+```objc
+[RNUseSenseAddress configureWithLaunchOptions:launchOptions deepLinkScheme:@"yourscheme"];   // or deepLinkScheme:nil
+```
+
+With a Swift `AppDelegate`, call
+`RNUseSenseAddress.configure(withLaunchOptions: launchOptions, deepLinkScheme: "yourscheme")`
+(`import react_native_usesense`). `yourscheme` is your organisation's
+`deep_link_scheme` from the dashboard; never a scheme shared with other apps.
+The longer iOS form also takes `apiBaseURL:` and `accessWiFiInformation:` (YES
+only with the Access Wi-Fi Information entitlement).
+
+To route the module's notification taps on iOS, add to your
+`UNUserNotificationCenterDelegate`:
+
+```objc
+- (void)userNotificationCenter:(UNUserNotificationCenter *)center
+    didReceiveNotificationResponse:(UNNotificationResponse *)response
+             withCompletionHandler:(void (^)(void))completionHandler
+{
+  [RNUseSenseAddress handleNotificationResponse:response];   // opens the progress screen for the module's own taps
+  completionHandler();
+}
+```
+
+On Android the module's notifications open its progress screen directly.
+
+**Build-time check.** When the address bridge is compiled in, every build checks
+these lines and prints a warning (never an error) if one is missing: Gradle reads
+your app's `AndroidManifest.xml`, finds the `Application` class and looks for
+`RNUseSenseAddress.configure`; Xcode runs a build phase of the pod that looks for
+`configureWithLaunchOptions` in your AppDelegate. Silence them with
+`useSenseAddressConfigureCheck=false` (Android `gradle.properties`) or
+`USESENSE_ADDRESS_CHECK=0 pod install` (iOS).
+
+The platform setup (permissions, `Info.plist` keys, background task identifiers,
+the Play Console declaration and App Store privacy answers) is the native SDKs':
+see `docs/address-observation.md` in the Android SDK and
+`docs/address-observation/README.md` in the iOS SDK.
+
+### 2. In JavaScript
+
+```ts
+import { UseSenseAddress, UseSenseFlows } from 'react-native-usesense';
+
+const result = await UseSenseFlows.runFlow({ flowRunId, sdkToken });
+if (result.pendingReason === 'awaiting_observation') {
+  showAddressCheckStarted();
+}
+
+const status = await UseSenseAddress.status();   // null when no check runs here; no network call
+if (status) {
+  // status.route ('passive' | 'check_in'), status.collecting, status.health ('working' | 'degraded' | 'not_working')
+  await UseSenseAddress.open();                   // the native progress screen; resolves when it closes
+}
+await UseSenseAddress.stop();                     // the person stops the check (server and phone)
+await UseSenseAddress.clear();                    // sign-out: forget everything on this phone
+```
+
+| Call | What it does |
+|------|--------------|
+| `isAvailable()` | True when this build includes the native address module. |
+| `status()` | The check this phone follows, or `null`. One shape on both platforms; a field one platform does not report is `null` (Android: `unitsConfirmed`, `unitsNeeded`, `nextAction`, `endsAt`, `queuedBursts`; iOS: `claimId`, `expiresAt`, `notWorkingReason`). |
+| `isActive()` | True when an address check is held on this phone. |
+| `open()` | Shows the progress screen (check-ins and door capture start from it). Resolves `{ opened, status }` when it closes; `{ opened: false }` when no check runs. |
+| `stop()` | Stops collection, uploads what is queued and ends the window as `cancelled` on the server. |
+| `clear()` | Forgets the tokens, reminders and notifications on this phone. Sends nothing; call `stop()` first to end the check. |
+| `setDeepLinkScheme(scheme, { apiBaseUrl })` | Sets the reminder links' scheme at runtime, when the app learns it after launch. Resolves `false` for a scheme the server refuses. |
+| `handleUrl(url, { apiBaseUrl })` | Handles a `yourscheme://prompt` link: swaps its one-time code for the address token and shows the progress screen. `false` for any other URL. |
+| `addLinkListener({ apiBaseUrl })` | Sends the launch URL and every later `Linking` URL to `handleUrl`. |
+| `handleNotification()` | Android, when your app routes the module's notification taps through its own activity: handles the launch intent (later taps are handled for you). Always `false` on iOS. |
+
+**Reminder links.** Register `yourscheme` for your app (an `intent-filter` with
+`<data android:scheme="yourscheme" />` on your main activity; a URL type in
+`Info.plist`), then once at startup:
+
+```ts
+useEffect(() => {
+  const sub = UseSenseAddress.addLinkListener();   // pass { apiBaseUrl } when the run used another API
+  return () => sub.remove();
+}, []);
+```
+
+Errors reject with `AddressError` (`code`: the Flow codes, or `no_activity` when
+there is no screen to present from). The client status is for your UI; decide on
+your server, from the webhook.
 
 ## Configuration
 

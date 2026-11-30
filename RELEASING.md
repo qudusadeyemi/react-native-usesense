@@ -40,6 +40,70 @@ wrappers once, after the native SDKs they need are published.
   `scripts/native_pins.py`. If you add another, add it there too, or the check
   reports it as missing.
 
+## Human at Address: pins to raise in the release that ships it
+
+> **TODO (HaA spec 8.14, SDK-42).** The address bridge (`UseSenseAddress`,
+> `RNUseSenseAddress`, `pendingReason`) is merged behind a build flag because the
+> native SDKs with the address module are not released. Do **not** point any pin
+> at an unreleased version: every install would fail to resolve. In the release
+> that ships Human at Address, raise every pin below and remove the flag, in one
+> PR.
+>
+> Expected versions (spec 8.14): **Android `ai.usesense:sdk` 4.18.0**, **iOS
+> `UseSenseSDK` 4.16.0**, **React Native 2.12.0**. The real numbers follow the
+> native release: if Android or iOS ships the address module under another
+> version, use that version everywhere below.
+
+Pins (wrapper pins follow native, every place; `scripts/native_pins.py` `PINS`
+lists the first four, so `check` fails if one is missed):
+
+| # | Where | Now | Raise to |
+|---|-------|-----|----------|
+| 1 | `android/build.gradle`: `implementation "ai.usesense:sdk:..."` (exact pin), plus a floor line in the comment above it ("4.18.0 is the floor: the address module, Human at Address") | `4.16.1` | `4.18.0` |
+| 2 | `react-native-usesense.podspec`: `s.dependency "UseSenseSDK", "~> ..."`, plus a floor line in the comment above it | `~> 4.14.1` | `~> 4.16.0` |
+| 3 | `README.md`, iOS setup: "pinned to `~> ...`" | `~> 4.14.1` | `~> 4.16.0` |
+| 4 | `example/ios/Podfile.lock`: `UseSenseSDK (...)`, `UseSenseMediaPipe (...)`, `UseSenseMediaPipe (= ...)`, `UseSenseSDK (~> ...)`. Regenerate, never edit: `cd example/ios && pod update UseSenseSDK UseSenseMediaPipe` | `4.14.1` | `4.16.0` |
+| 5 | `package.json` `version`, and `package-lock.json` `version` and `packages[""].version` (CI fails when they differ: `npm install --package-lock-only`) | `2.10.1` | `2.12.0` |
+| 6 | `CHANGELOG.md`: the release's "Native SDKs: Android `...`, iOS `~> ...`" line, and the `[Unreleased]` HaA entries moved under `[2.12.0]` | | `4.18.0` / `~> 4.16.0` |
+
+`python3 scripts/native_pins.py bump --android 4.18.0 --ios 4.16.0` moves 1 to 3;
+then regenerate 4 and run `python3 scripts/native_pins.py check`. The hourly
+`bot/native-pins` PR moves the same pins but bumps only the patch version and
+does not remove the flag, so do this release by hand (minor version).
+
+Version mentions to keep in step (text, not pins):
+
+- `README.md`, "Address checks (Human at Address)": the availability note naming
+  Android 4.18.0 and iOS 4.16.0 (drop the opt-in part, keep the minimums).
+- `INTEGRATION_GUIDE.md`, "Address checks (Human at Address): native setup": the
+  opt-in paragraph naming the same versions.
+- Comments: `android/src/address/java/.../AddressBridge.kt` ("Android 4.18.0 and
+  later") and `ios/UseSenseAddressBridge.swift` ("iOS 4.16.0").
+
+Remove the flag in the same PR:
+
+- **Android** (`android/usesense-address.gradle`): move
+  `src/address/java/com/usesense/reactnative/address/AddressBridge.kt` into
+  `src/main/java`, delete `src/addressStub`, drop the `useSenseAddress` source
+  set switch, and run the configure check on every build (keep
+  `useSenseAddressConfigureCheck=false` to silence it).
+- **iOS** (`react-native-usesense.podspec`, `ios/UseSenseAddressBridge.swift`):
+  delete the `#if USESENSE_ADDRESS` / `#else` stubs (keep the real branches) and
+  the `USESENSE_ADDRESS` condition, and add the configure check script phase
+  unconditionally (keep `USESENSE_ADDRESS_CHECK=0` to skip it).
+- **Example**: `useSenseAddress=false` in `example/android/gradle.properties`,
+  `ENV['USESENSE_ADDRESS'] ||= '0'` in `example/ios/Podfile`, and the
+  "behind a build flag" paragraphs in `example/README.md` and
+  `example/src/screens/AddressScreen.tsx`.
+- **Tests**: `src/__tests__/addressNative.test.ts` asserts the flag (stub parity,
+  the `#if USESENSE_ADDRESS` gating, the podspec condition); replace those
+  assertions with "the bridge is always compiled".
+- **Device test** (above): run a Flow with an address observation step on the
+  A03 and an iPhone; check the run hands back `pending` /
+  `awaiting_observation`, `UseSenseAddress.status()` and `open()` show the
+  window, the build warning fires without the configure line, and a cold start
+  (Android: force stop, iOS: background relaunch) resumes collection.
+
 ## No stored tokens
 
 The automation uses only each run's built-in `GITHUB_TOKEN` (scoped to that

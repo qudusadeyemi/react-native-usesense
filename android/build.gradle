@@ -90,6 +90,9 @@ dependencies {
     // 4.16.0 is the floor: SessionType.LIVENESS (liveness-only sessions).
     // 4.16.1: R8 keep rules (face mesh, Play services, AGP 9 launch crash) and
     // one Flow end screen.
+    // TODO(HaA, SDK-42): raise to the release with com.usesense.sdk.address
+    // (expected 4.18.0) in the release that ships Human at Address, never
+    // before it is on Maven Central. Every pin: RELEASING.md, "Human at Address".
     implementation "ai.usesense:sdk:4.16.1"
 
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${safeExtGet('kotlinVersion', '2.0.0')}"

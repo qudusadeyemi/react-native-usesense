@@ -89,5 +89,8 @@ Pod::Spec.new do |s|
   # RAM, storage) the server scores; 4.13.0 scored them 0 on every iOS check.
   # 4.14.0 is the floor: SessionType.liveness (liveness-only sessions).
   # 4.14.1: one Flow end screen. `~> 4.14.1` means >= 4.14.1, < 4.15.0.
+  # TODO(HaA, SDK-42): raise to the release with UseSenseAddress (expected
+  # `~> 4.16.0`) in the release that ships Human at Address, never before it is
+  # on CocoaPods trunk. Every pin: RELEASING.md, "Human at Address".
   s.dependency "UseSenseSDK", "~> 4.14.1"
 end

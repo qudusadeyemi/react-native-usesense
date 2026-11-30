@@ -21,12 +21,12 @@ RCT_EXTERN_METHOD(stop:(RCTPromiseResolveBlock)resolve
 RCT_EXTERN_METHOD(clear:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(setDeepLinkScheme:(NSString * _Nullable)scheme
+RCT_EXTERN_METHOD(setLinkScheme:(NSString * _Nullable)scheme
                   apiBaseUrl:(NSString * _Nullable)apiBaseUrl
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)
 
-RCT_EXTERN_METHOD(handleUrl:(NSString * _Nullable)url
+RCT_EXTERN_METHOD(handleLink:(NSString * _Nullable)url
                   apiBaseUrl:(NSString * _Nullable)apiBaseUrl
                   resolver:(RCTPromiseResolveBlock)resolve
                   rejecter:(RCTPromiseRejectBlock)reject)

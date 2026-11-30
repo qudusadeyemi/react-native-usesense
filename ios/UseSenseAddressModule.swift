@@ -3,8 +3,8 @@ import React
 import UIKit
 
 /// React Native bridge for the address module (Human at Address): `status`,
-/// `isActive`, `open`, `stop`, `clear`, `setDeepLinkScheme`, `handleUrl` and
-/// `handleNotification`. The constant `available` says whether the native
+/// `isActive`, `open`, `stop`, `clear`, `setLinkScheme`, `handleLink` and
+/// `handleNotification` (the names the Flutter wrapper uses). The constant `available` says whether the native
 /// address module is compiled in (see `UseSenseAddressBridge`).
 ///
 /// `configure` is not a JS method: it runs in the host's AppDelegate through
@@ -69,32 +69,46 @@ class UseSenseAddressModule: NSObject {
         UseSenseAddressBridge.clear { resolve(nil) }
     }
 
+    /// `apiBaseUrl` nil keeps the API already set (never resets it to production).
     @objc
-    func setDeepLinkScheme(_ scheme: String?,
-                           apiBaseUrl: String?,
-                           resolver resolve: @escaping RCTPromiseResolveBlock,
-                           rejecter reject: @escaping RCTPromiseRejectBlock) {
+    func setLinkScheme(_ scheme: String?,
+                       apiBaseUrl: String?,
+                       resolver resolve: @escaping RCTPromiseResolveBlock,
+                       rejecter reject: @escaping RCTPromiseRejectBlock) {
         guard let scheme, !scheme.trimmingCharacters(in: .whitespaces).isEmpty else {
             resolve(false)
             return
         }
-        resolve(UseSenseAddressBridge.setDeepLinkScheme(scheme, apiBaseURL: apiBaseUrl))
+        let base = Self.given(apiBaseUrl)
+        // Main queue: the bridge's current scheme and API are read there by handleLink.
+        DispatchQueue.main.async {
+            resolve(UseSenseAddressBridge.setLinkScheme(scheme, apiBaseURL: base))
+        }
     }
 
-    /// `apiBaseUrl` is unused on iOS: the module talks to the API set at
-    /// `configure` (or `setDeepLinkScheme`).
+    /// `apiBaseUrl` nil keeps the API already set (from `configure` or
+    /// `setLinkScheme`); a given one is applied before the link is handled.
     @objc
-    func handleUrl(_ url: String?,
-                   apiBaseUrl: String?,
-                   resolver resolve: @escaping RCTPromiseResolveBlock,
-                   rejecter reject: @escaping RCTPromiseRejectBlock) {
+    func handleLink(_ url: String?,
+                    apiBaseUrl: String?,
+                    resolver resolve: @escaping RCTPromiseResolveBlock,
+                    rejecter reject: @escaping RCTPromiseRejectBlock) {
         guard let url, let parsed = URL(string: url) else {
             resolve(false)
             return
         }
+        let base = Self.given(apiBaseUrl)
         DispatchQueue.main.async {
-            resolve(UseSenseAddressBridge.handle(url: parsed, presenter: UseSenseAddressBridge.topViewController()))
+            resolve(UseSenseAddressBridge.handle(url: parsed,
+                                                 apiBaseURL: base,
+                                                 presenter: UseSenseAddressBridge.topViewController()))
         }
+    }
+
+    /// The caller's API, or nil when none was given.
+    private static func given(_ apiBaseUrl: String?) -> String? {
+        guard let v = apiBaseUrl?.trimmingCharacters(in: .whitespaces), !v.isEmpty else { return nil }
+        return v
     }
 
     @objc

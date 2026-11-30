@@ -20,7 +20,7 @@ import {
  * AppDelegate.mm.
  */
 export default function AddressScreen() {
-  const available = UseSenseAddress.isAvailable();
+  const [available, setAvailable] = useState(false);
   const [status, setStatus] = useState<AddressObservationStatus | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,6 +34,7 @@ export default function AddressScreen() {
   }, []);
 
   useEffect(() => {
+    UseSenseAddress.isAvailable().then(setAvailable);
     refresh();
   }, [refresh]);
 

@@ -22,8 +22,10 @@
  * ```
  *
  * Every call is safe on a build without the address module (a native SDK
- * older than the one that ships it): `isAvailable()` is false, `status()`
- * resolves null and `open()` resolves `{ opened: false }`.
+ * older than the one that ships it): it never throws, `isAvailable()`
+ * resolves false, `status()` null, `open()` `{ opened: false }` and the link
+ * calls false. Method names match the Flutter wrapper (`setLinkScheme`,
+ * `handleLink`).
  */
 
 import { Linking, NativeModules, Platform } from 'react-native';
@@ -110,9 +112,10 @@ export class AddressError extends Error {
 /** Options for the calls that may swap a link's one-time code for a token. */
 export interface AddressLinkOptions {
   /**
-   * The API the Flow run used. Defaults to `https://api.usesense.ai`.
-   * Android passes it per link; iOS uses the one set at `configure` (or by
-   * `setDeepLinkScheme`).
+   * The API the Flow run used. Leave it out to keep the one already set
+   * (by the native `configure` line or an earlier call), which is
+   * `https://api.usesense.ai` when none was. Passed to the native side only
+   * when given, so leaving it out never resets a staging API to production.
    */
   apiBaseUrl?: string;
 }
@@ -149,8 +152,10 @@ interface NativeAddressModule {
   open(): Promise<{ opened?: boolean; status?: NativeAddressStatus | null } | null>;
   stop(): Promise<void>;
   clear(): Promise<void>;
-  setDeepLinkScheme(scheme: string, apiBaseUrl: string | null): Promise<boolean>;
-  handleUrl(url: string, apiBaseUrl: string | null): Promise<boolean>;
+  /** `apiBaseUrl` null: keep the API already set. */
+  setLinkScheme(scheme: string, apiBaseUrl: string | null): Promise<boolean>;
+  /** `apiBaseUrl` null: keep the API already set. */
+  handleLink(url: string, apiBaseUrl: string | null): Promise<boolean>;
   handleNotification(): Promise<boolean>;
 }
 
@@ -158,12 +163,23 @@ function native(): NativeAddressModule | null {
   return (NativeModules.UseSenseAddressModule as NativeAddressModule | undefined) ?? null;
 }
 
+/** The native module when the address module is compiled in; null otherwise. Never throws. */
 function availableModule(): NativeAddressModule | null {
-  const m = native();
-  if (!m) return null;
-  const constants = typeof m.getConstants === 'function' ? m.getConstants() : undefined;
-  const available = constants?.available ?? m.available;
-  return available === true ? m : null;
+  try {
+    const m = native();
+    if (!m) return null;
+    const constants = typeof m.getConstants === 'function' ? m.getConstants() : undefined;
+    const available = constants?.available ?? m.available;
+    return available === true ? m : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The caller's API base, or null to keep the one already set natively. */
+function apiBase(options: AddressLinkOptions | undefined): string | null {
+  const v = options?.apiBaseUrl;
+  return typeof v === 'string' && v.trim().length > 0 ? v.trim() : null;
 }
 
 const str = (v: unknown): string | null => (typeof v === 'string' && v.length > 0 ? v : null);
@@ -229,11 +245,12 @@ export function isAddressLink(url: string | null | undefined, scheme: string): b
 
 export const UseSenseAddress = {
   /**
-   * True when this build includes the address module (the native SDKs it
-   * wraps ship it). False on older native SDKs; every other call then
-   * resolves as if no check ran on the phone.
+   * Resolves true when this build includes the address module (the native
+   * SDKs it wraps ship it). False on older native SDKs; every other call then
+   * resolves as if no check ran on the phone. A Promise, as in the Flutter
+   * wrapper.
    */
-  isAvailable(): boolean {
+  async isAvailable(): Promise<boolean> {
     return availableModule() !== null;
   },
 
@@ -311,14 +328,14 @@ export const UseSenseAddress = {
    * Sets the reminder links' scheme at runtime (Phase 1). Prefer passing it
    * to the native `configure` line instead; use this only when the app
    * learns the scheme later. Resolves false, and sets nothing, for a scheme
-   * the server would refuse. On iOS this also sets the API the module talks
-   * to (`apiBaseUrl`, default production).
+   * the server would refuse. `apiBaseUrl` also sets the API the module talks
+   * to; leave it out to keep the one already set.
    */
-  async setDeepLinkScheme(scheme: string, options: AddressLinkOptions = {}): Promise<boolean> {
+  async setLinkScheme(scheme: string, options: AddressLinkOptions = {}): Promise<boolean> {
     const m = availableModule();
-    if (!m || normaliseAddressScheme(scheme) === null) return false;
+    if (!m || typeof scheme !== 'string' || normaliseAddressScheme(scheme) === null) return false;
     try {
-      return (await m.setDeepLinkScheme(scheme, options.apiBaseUrl ?? null)) === true;
+      return (await m.setLinkScheme(scheme, apiBase(options))) === true;
     } catch {
       return false;
     }
@@ -329,12 +346,14 @@ export const UseSenseAddress = {
    * code for the address token and shows the progress screen. Resolves
    * false, and does nothing, for any other URL (and for every URL until the
    * scheme is configured), so it can take every URL your app receives.
+   * `apiBaseUrl`: the API the run used; leave it out to keep the one already
+   * set.
    */
-  async handleUrl(url: string, options: AddressLinkOptions = {}): Promise<boolean> {
+  async handleLink(url: string, options: AddressLinkOptions = {}): Promise<boolean> {
     const m = availableModule();
     if (!m || typeof url !== 'string' || url.length === 0) return false;
     try {
-      return (await m.handleUrl(url, options.apiBaseUrl ?? null)) === true;
+      return (await m.handleLink(url, apiBase(options))) === true;
     } catch (e) {
       const err = toAddressError(e, 'Could not handle the address link');
       if (err.code === 'no_activity') throw err;
@@ -342,9 +361,19 @@ export const UseSenseAddress = {
     }
   },
 
+  /** @deprecated Use `setLinkScheme` (the name the Flutter wrapper uses). */
+  setDeepLinkScheme(scheme: string, options: AddressLinkOptions = {}): Promise<boolean> {
+    return UseSenseAddress.setLinkScheme(scheme, options);
+  },
+
+  /** @deprecated Use `handleLink` (the name the Flutter wrapper uses). */
+  handleUrl(url: string, options: AddressLinkOptions = {}): Promise<boolean> {
+    return UseSenseAddress.handleLink(url, options);
+  },
+
   /**
    * Routes the app's launch URL and every later `Linking` URL to
-   * `handleUrl`. Call once, after the first screen mounts; keep the
+   * `handleLink`. Call once, after the first screen mounts; keep the
    * subscription for the app's lifetime (or `remove()` it). URLs that are
    * not address links are left alone.
    */
@@ -352,14 +381,19 @@ export const UseSenseAddress = {
     let removed = false;
     const handle = (url: string | null | undefined) => {
       if (removed || !url) return;
-      UseSenseAddress.handleUrl(url, options).catch(() => undefined);
+      UseSenseAddress.handleLink(url, options).catch(() => undefined);
     };
-    Linking.getInitialURL().then(handle, () => undefined);
-    const sub = Linking.addEventListener('url', (e: { url: string }) => handle(e.url));
+    let sub: { remove(): void } | null = null;
+    try {
+      Linking.getInitialURL().then(handle, () => undefined);
+      sub = Linking.addEventListener('url', (e: { url: string }) => handle(e.url));
+    } catch {
+      // No Linking (tests, unusual hosts): nothing to listen to.
+    }
     return {
       remove() {
         removed = true;
-        sub.remove();
+        sub?.remove();
       },
     };
   },
@@ -368,7 +402,9 @@ export const UseSenseAddress = {
    * Android: when your app routes the module's notification taps through
    * its own activity, opens the progress screen for the intent that started
    * the activity and resolves true. Later taps (`onNewIntent`) are handled
-   * by the bridge on its own. iOS: always false; notification responses go
+   * by the bridge on its own. An intent already handled (this call or
+   * `onNewIntent`) resolves false, so calling it again for the same old tap
+   * never reopens the screen. iOS: always false; notification responses go
    * to `[RNUseSenseAddress handleNotificationResponse:]` in your
    * AppDelegate (see README).
    */

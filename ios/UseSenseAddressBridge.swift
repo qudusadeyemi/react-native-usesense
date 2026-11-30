@@ -7,7 +7,8 @@ import UseSenseSDK
 /// `UseSenseAddress` of the iOS SDK.
 ///
 /// `UseSenseAddress` exists only in the native SDK release after the current
-/// pin (iOS 4.16.0, HaA Phase 2). Until the wrapper release that raises the
+/// pin (expected iOS 4.15.0, HaA Phase 2; the real number follows the native
+/// release). Until the wrapper release that raises the
 /// pin (RELEASING.md, "Human at Address"), the real calls are compiled only
 /// when the pod is installed with `USESENSE_ADDRESS=1` (which sets the Swift
 /// condition `USESENSE_ADDRESS`) against a native SDK that has the module.
@@ -46,6 +47,8 @@ public final class UseSenseAddressBridge: NSObject {
             options = mapped
         }
         let base = apiBaseURL.flatMap(URL.init(string:)) ?? defaultAPIBaseURL
+        currentAPIBaseURL = base
+        currentScheme = deepLinkScheme
         UseSenseAddress.configure(launchOptions: options,
                                   deepLinkScheme: deepLinkScheme,
                                   apiBaseURL: base,
@@ -72,6 +75,16 @@ public final class UseSenseAddressBridge: NSObject {
     // MARK: - Used by UseSenseAddressModule
 
     static let defaultAPIBaseURL = URL(string: "https://api.usesense.ai")!
+
+    /// The API the module talks to, as last set by `configure` or a
+    /// `setLinkScheme` / `handleLink` that gave one. The native
+    /// `configure(deepLinkScheme:apiBaseURL:)` always sets the API, so a call
+    /// that gives none passes this one on instead of the default: a staging
+    /// API set at launch is never reset to production.
+    static var currentAPIBaseURL: URL = defaultAPIBaseURL
+
+    /// The scheme as last set, so `handleLink` with a new API can re-apply it.
+    static var currentScheme: String?
 
     /// The status as the JS bridge sends it; nil when no check runs here.
     static func status() -> [String: Any]? {
@@ -127,11 +140,14 @@ public final class UseSenseAddressBridge: NSObject {
         #endif
     }
 
-    /// The Phase 1 `configure(deepLinkScheme:apiBaseURL:)`.
-    static func setDeepLinkScheme(_ scheme: String, apiBaseURL: String?) -> Bool {
+    /// The Phase 1 `configure(deepLinkScheme:apiBaseURL:)`. `apiBaseURL` nil
+    /// keeps the API already set.
+    static func setLinkScheme(_ scheme: String, apiBaseURL: String?) -> Bool {
         #if USESENSE_ADDRESS
-        UseSenseAddress.configure(deepLinkScheme: scheme,
-                                  apiBaseURL: apiBaseURL.flatMap(URL.init(string:)) ?? defaultAPIBaseURL)
+        let base = apiBaseURL.flatMap(URL.init(string:)) ?? currentAPIBaseURL
+        currentAPIBaseURL = base
+        currentScheme = scheme
+        UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: base)
         return true
         #else
         return false
@@ -139,8 +155,14 @@ public final class UseSenseAddressBridge: NSObject {
     }
 
     /// `handle(url:)`, then the progress screen, as Android's `handle` does.
-    static func handle(url: URL, presenter: UIViewController?) -> Bool {
+    /// A given `apiBaseURL` that differs from the current one is applied
+    /// first (with the scheme already set); nil keeps the current one.
+    static func handle(url: URL, apiBaseURL: String?, presenter: UIViewController?) -> Bool {
         #if USESENSE_ADDRESS
+        if let base = apiBaseURL.flatMap(URL.init(string:)), base != currentAPIBaseURL, let scheme = currentScheme {
+            currentAPIBaseURL = base
+            UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: base)
+        }
         guard UseSenseAddress.handle(url: url) else { return false }
         if let presenter { UseSenseAddress.open(from: presenter) }
         return true

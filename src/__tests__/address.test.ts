@@ -10,7 +10,7 @@
  *   2. Mapping: the Android and iOS status maps land on one shape, with null
  *      for a field the platform does not report.
  *   3. Links: the scheme rules match the native SDKs, and `addLinkListener`
- *      sends the launch URL and later URLs to `handleUrl`.
+ *      sends the launch URL and later URLs to `handleLink`.
  */
 
 type Listener = (e: { url: string }) => void;
@@ -29,8 +29,8 @@ const native = {
   open: jest.fn(),
   stop: jest.fn(),
   clear: jest.fn(),
-  setDeepLinkScheme: jest.fn(),
-  handleUrl: jest.fn(),
+  setLinkScheme: jest.fn(),
+  handleLink: jest.fn(),
   handleNotification: jest.fn(),
 };
 
@@ -107,6 +107,8 @@ describe('API shape', () => {
       'open',
       'stop',
       'clear',
+      'setLinkScheme',
+      'handleLink',
       'setDeepLinkScheme',
       'handleUrl',
       'addLinkListener',
@@ -137,26 +139,45 @@ describe('without the native address module', () => {
     ['the module was built without the address SDK', () => (native.available = false)],
   ])('resolves as if no check ran when %s', async (_label, setup) => {
     setup();
-    expect(UseSenseAddress.isAvailable()).toBe(false);
+    await expect(UseSenseAddress.isAvailable()).resolves.toBe(false);
     await expect(UseSenseAddress.status()).resolves.toBeNull();
     await expect(UseSenseAddress.isActive()).resolves.toBe(false);
     await expect(UseSenseAddress.open()).resolves.toEqual({ opened: false, status: null });
     await expect(UseSenseAddress.stop()).resolves.toBeUndefined();
     await expect(UseSenseAddress.clear()).resolves.toBeUndefined();
+    await expect(UseSenseAddress.setLinkScheme('acmebank')).resolves.toBe(false);
+    await expect(UseSenseAddress.handleLink('acmebank://prompt?c=1')).resolves.toBe(false);
     await expect(UseSenseAddress.setDeepLinkScheme('acmebank')).resolves.toBe(false);
     await expect(UseSenseAddress.handleUrl('acmebank://prompt?c=1')).resolves.toBe(false);
     await expect(UseSenseAddress.handleNotification()).resolves.toBe(false);
+    expect(() => UseSenseAddress.addLinkListener().remove()).not.toThrow();
     expect(native.status).not.toHaveBeenCalled();
     expect(native.open).not.toHaveBeenCalled();
   });
 
-  it('reads the `available` constant when getConstants is absent', () => {
+  it('never throws even when reading the native constants fails', async () => {
+    nativeModules.UseSenseAddressModule = {
+      ...native,
+      getConstants: () => {
+        throw new Error('bridge gone');
+      },
+    };
+    await expect(UseSenseAddress.isAvailable()).resolves.toBe(false);
+    await expect(UseSenseAddress.status()).resolves.toBeNull();
+    await expect(UseSenseAddress.open()).resolves.toEqual({ opened: false, status: null });
+  });
+
+  it('reads the `available` constant when getConstants is absent', async () => {
     const { getConstants, ...rest } = native;
     void getConstants;
     nativeModules.UseSenseAddressModule = { ...rest, available: true };
-    expect(UseSenseAddress.isAvailable()).toBe(true);
+    await expect(UseSenseAddress.isAvailable()).resolves.toBe(true);
     nativeModules.UseSenseAddressModule = { ...rest, available: false };
-    expect(UseSenseAddress.isAvailable()).toBe(false);
+    await expect(UseSenseAddress.isAvailable()).resolves.toBe(false);
+  });
+
+  it('isAvailable returns a Promise, as in the Flutter wrapper', () => {
+    expect(UseSenseAddress.isAvailable()).toBeInstanceOf(Promise);
   });
 });
 
@@ -288,50 +309,73 @@ describe('deep links (Phase 1)', () => {
   });
 
   it('sets the scheme only when the server would accept it', async () => {
-    native.setDeepLinkScheme.mockResolvedValue(true);
-    await expect(UseSenseAddress.setDeepLinkScheme('acmebank')).resolves.toBe(true);
-    expect(native.setDeepLinkScheme).toHaveBeenCalledWith('acmebank', null);
+    native.setLinkScheme.mockResolvedValue(true);
+    await expect(UseSenseAddress.setLinkScheme('acmebank')).resolves.toBe(true);
+    expect(native.setLinkScheme).toHaveBeenCalledWith('acmebank', null);
 
-    await expect(UseSenseAddress.setDeepLinkScheme('https')).resolves.toBe(false);
-    expect(native.setDeepLinkScheme).toHaveBeenCalledTimes(1);
+    await expect(UseSenseAddress.setLinkScheme('https')).resolves.toBe(false);
+    expect(native.setLinkScheme).toHaveBeenCalledTimes(1);
 
-    await UseSenseAddress.setDeepLinkScheme('acmebank', { apiBaseUrl: 'https://staging.example.com' });
-    expect(native.setDeepLinkScheme).toHaveBeenLastCalledWith('acmebank', 'https://staging.example.com');
+    await UseSenseAddress.setLinkScheme('acmebank', { apiBaseUrl: 'https://staging.example.com' });
+    expect(native.setLinkScheme).toHaveBeenLastCalledWith('acmebank', 'https://staging.example.com');
+  });
+
+  it('passes no API unless the caller gave one (keeps a staging API set natively)', async () => {
+    native.setLinkScheme.mockResolvedValue(true);
+    native.handleLink.mockResolvedValue(true);
+    await UseSenseAddress.setLinkScheme('acmebank', {});
+    expect(native.setLinkScheme).toHaveBeenLastCalledWith('acmebank', null);
+    await UseSenseAddress.setLinkScheme('acmebank', { apiBaseUrl: '  ' });
+    expect(native.setLinkScheme).toHaveBeenLastCalledWith('acmebank', null);
+    await UseSenseAddress.handleLink('acmebank://prompt?c=1');
+    expect(native.handleLink).toHaveBeenLastCalledWith('acmebank://prompt?c=1', null);
+    for (const call of [...native.setLinkScheme.mock.calls, ...native.handleLink.mock.calls]) {
+      expect(call[1]).not.toBe('https://api.usesense.ai');
+    }
   });
 
   it('hands a URL and the API to the native handler', async () => {
-    native.handleUrl.mockResolvedValue(true);
-    await expect(UseSenseAddress.handleUrl('acmebank://prompt?c=1', { apiBaseUrl: 'https://s.example' })).resolves.toBe(
+    native.handleLink.mockResolvedValue(true);
+    await expect(UseSenseAddress.handleLink('acmebank://prompt?c=1', { apiBaseUrl: 'https://s.example' })).resolves.toBe(
       true,
     );
-    expect(native.handleUrl).toHaveBeenCalledWith('acmebank://prompt?c=1', 'https://s.example');
-    await expect(UseSenseAddress.handleUrl('')).resolves.toBe(false);
-    expect(native.handleUrl).toHaveBeenCalledTimes(1);
+    expect(native.handleLink).toHaveBeenCalledWith('acmebank://prompt?c=1', 'https://s.example');
+    await expect(UseSenseAddress.handleLink('')).resolves.toBe(false);
+    expect(native.handleLink).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps setDeepLinkScheme and handleUrl as aliases of the new names', async () => {
+    native.setLinkScheme.mockResolvedValue(true);
+    native.handleLink.mockResolvedValue(true);
+    await expect(UseSenseAddress.setDeepLinkScheme('acmebank', { apiBaseUrl: 'https://s.example' })).resolves.toBe(true);
+    expect(native.setLinkScheme).toHaveBeenCalledWith('acmebank', 'https://s.example');
+    await expect(UseSenseAddress.handleUrl('acmebank://prompt?c=2')).resolves.toBe(true);
+    expect(native.handleLink).toHaveBeenCalledWith('acmebank://prompt?c=2', null);
   });
 
   it('resolves false on a native failure, but surfaces no_activity', async () => {
-    native.handleUrl.mockRejectedValueOnce(new Error('x'));
-    await expect(UseSenseAddress.handleUrl('acmebank://prompt')).resolves.toBe(false);
-    native.handleUrl.mockRejectedValueOnce(Object.assign(new Error('no activity'), { code: 'no_activity' }));
-    await expect(UseSenseAddress.handleUrl('acmebank://prompt')).rejects.toMatchObject({ code: 'no_activity' });
+    native.handleLink.mockRejectedValueOnce(new Error('x'));
+    await expect(UseSenseAddress.handleLink('acmebank://prompt')).resolves.toBe(false);
+    native.handleLink.mockRejectedValueOnce(Object.assign(new Error('no activity'), { code: 'no_activity' }));
+    await expect(UseSenseAddress.handleLink('acmebank://prompt')).rejects.toMatchObject({ code: 'no_activity' });
   });
 
   it('addLinkListener sends the launch URL and later URLs, and stops after remove()', async () => {
-    native.handleUrl.mockResolvedValue(false);
+    native.handleLink.mockResolvedValue(false);
     links.initialUrl = 'acmebank://prompt?c=launch';
     const sub = UseSenseAddress.addLinkListener({ apiBaseUrl: 'https://s.example' });
     await flush();
-    expect(native.handleUrl).toHaveBeenCalledWith('acmebank://prompt?c=launch', 'https://s.example');
+    expect(native.handleLink).toHaveBeenCalledWith('acmebank://prompt?c=launch', 'https://s.example');
 
     links.listeners[0]({ url: 'acmebank://prompt?c=later' });
     await flush();
-    expect(native.handleUrl).toHaveBeenLastCalledWith('acmebank://prompt?c=later', 'https://s.example');
+    expect(native.handleLink).toHaveBeenLastCalledWith('acmebank://prompt?c=later', 'https://s.example');
 
     sub.remove();
     expect(links.removed).toBe(1);
     links.listeners[0]({ url: 'acmebank://prompt?c=after' });
     await flush();
-    expect(native.handleUrl).toHaveBeenCalledTimes(2);
+    expect(native.handleLink).toHaveBeenCalledTimes(2);
   });
 });
 

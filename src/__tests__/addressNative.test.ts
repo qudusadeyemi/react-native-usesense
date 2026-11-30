@@ -27,8 +27,8 @@ const JS_METHODS = [
   'open',
   'stop',
   'clear',
-  'setDeepLinkScheme',
-  'handleUrl',
+  'setLinkScheme',
+  'handleLink',
   'handleNotification',
 ].sort();
 
@@ -58,6 +58,27 @@ describe('Android', () => {
     expect(read('android/src/main/java/com/usesense/reactnative/UseSensePackage.kt')).toContain(
       'UseSenseAddressModule(reactContext)',
     );
+  });
+
+  it('one pending open per bridge: a second open settles the first as opened false', () => {
+    const mod = read('android/src/main/java/com/usesense/reactnative/UseSenseAddressModule.kt');
+    const open = mod.slice(mod.indexOf('fun open('), mod.indexOf('fun stop('));
+    expect(open).toMatch(/pendingOpen\?\.resolve\(result\(opened = false, status = null\)\)\s*\n\s*pendingOpen = promise/);
+    // The earlier screen's close must not resolve a promise a later open settled.
+    expect(open).toContain('if (pendingOpen === promise)');
+  });
+
+  it('handles each notification intent once (no reopen for the same old tap)', () => {
+    const mod = read('android/src/main/java/com/usesense/reactnative/UseSenseAddressModule.kt');
+    expect(mod).toMatch(/fun handleNotification\(promise: Promise\) \{[\s\S]*?handleOnce\(intent\)/);
+    expect(mod).toMatch(/override fun onNewIntent\(intent: Intent\) \{\s*handleOnce\(intent\)/);
+    expect(mod).toContain('lastHandledIntent?.get() === intent');
+    expect(mod).toContain('lastHandledIntent = WeakReference(intent)');
+  });
+
+  it('remembers a given API for links and never resets it to the default', () => {
+    const mod = read('android/src/main/java/com/usesense/reactnative/UseSenseAddressModule.kt');
+    expect(mod).toContain("apiBaseUrl?.takeIf { it.isNotBlank() }?.trim() ?: apiBase");
   });
 
   it('nothing outside the gated bridge imports the native address package', () => {
@@ -117,6 +138,15 @@ describe('iOS', () => {
     expect(m).toContain('[UseSenseAddressBridge handleNotificationResponse:response]');
   });
 
+  it('passes an API to the native configure only when the caller gave one', () => {
+    const bridge = read('ios/UseSenseAddressBridge.swift');
+    const set = bridge.slice(bridge.indexOf('static func setLinkScheme('), bridge.indexOf('static func handle(url:'));
+    expect(set).toContain('?? currentAPIBaseURL');
+    expect(set).not.toContain('defaultAPIBaseURL');
+    const mod = read('ios/UseSenseAddressModule.swift');
+    expect(mod).toContain('apiBaseURL: base');
+  });
+
   it('the podspec gates the bridge and the check on USESENSE_ADDRESS', () => {
     const spec = read('react-native-usesense.podspec');
     expect(spec).toContain('usesense_address = ENV["USESENSE_ADDRESS"] == "1"');
@@ -168,6 +198,35 @@ const hasBash = process.platform !== 'win32' && fs.existsSync('/bin/bash');
   it('says so when there is no AppDelegate, and never fails', () => {
     expect(run()).toContain('could not find the AppDelegate');
     expect(() => execFileSync('/bin/bash', [script, path.join(dir, 'missing')])).not.toThrow();
+  });
+});
+
+describe('native version pins and local-candidate overrides (M7)', () => {
+  it('Android: the library compiles against useSenseNativeVersion, defaulting to the pin', () => {
+    expect(read('android/build.gradle')).toContain(
+      `implementation "ai.usesense:sdk:\${rootProject.findProperty('useSenseNativeVersion') ?: '4.16.1'}"`,
+    );
+  });
+
+  it('iOS: the UseSenseSDK constraint follows USESENSE_NATIVE_VERSION, defaulting to the pin', () => {
+    const spec = read('react-native-usesense.podspec');
+    expect(spec).toContain('usesense_native_ios = ENV["USESENSE_NATIVE_VERSION"] || "4.14.1"');
+    expect(spec).toContain('s.dependency "UseSenseSDK", "~> #{usesense_native_ios}"');
+  });
+
+  it('CI and the example never set the overrides, so they build on the pins', () => {
+    expect(read('example/android/gradle.properties')).not.toMatch(/^\s*useSenseNativeVersion\s*=/m);
+    expect(read('example/ios/Podfile')).not.toMatch(/ENV\[['"]USESENSE_NATIVE_VERSION['"]\]\s*(\|\|)?=/);
+    for (const wf of fs.readdirSync(path.join(ROOT, '.github/workflows'))) {
+      const body = read(`.github/workflows/${wf}`);
+      expect(`${wf}: ${/useSenseNativeVersion|USESENSE_NATIVE_VERSION/.test(body)}`).toBe(`${wf}: false`);
+    }
+  });
+
+  it('the pin script still finds both pins', () => {
+    const py = read('scripts/native_pins.py');
+    expect(py).toContain('useSenseNativeVersion');
+    expect(py).toContain('USESENSE_NATIVE_VERSION');
   });
 });
 

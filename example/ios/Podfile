@@ -8,7 +8,9 @@ require Pod::Executable.execute_command('node', ['-p',
 # Human at Address: `USESENSE_ADDRESS=1 pod install` compiles react-native-usesense's
 # address bridge. Needs a UseSenseSDK with the address module, for example
 # `pod 'UseSenseSDK', :path => '../../usesense-ios-sdk'` in the target below.
-# Off until that native SDK is released.
+# When that local podspec is versioned past the library's `~> 4.14.1` (for
+# example 4.15.0), also set USESENSE_NATIVE_VERSION=<that version>, or
+# pod install cannot resolve UseSenseSDK. Off until that native SDK is released.
 ENV['USESENSE_ADDRESS'] ||= '0'
 
 platform :ios, min_ios_version_supported

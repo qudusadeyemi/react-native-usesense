@@ -89,15 +89,25 @@ address module are released, so the example builds against the pinned
 ones. Without the flag the screen says the module is not in the build.
 To try it with a native candidate:
 
-- **Android:** set `useSenseAddress=true` in `android/gradle.properties`,
-  publish the Android SDK candidate to Maven Local
+- **Android:** publish the Android SDK candidate to Maven Local
   (`./gradlew :sdk:publishToMavenLocal` in the SDK repo, with a version
-  such as `4.18.0-local`) and add
-  `implementation "ai.usesense:sdk:4.18.0-local"` to
-  `android/app/build.gradle` (Gradle takes the higher version).
+  such as `4.17.0-local`), then set both in `android/gradle.properties`:
+  `useSenseAddress=true` and `useSenseNativeVersion=4.17.0-local`. The
+  second moves the library's own `implementation "ai.usesense:sdk:..."`
+  line to the candidate; a dependency in `android/app/build.gradle` alone
+  does not, because the library module compiles against its own pin and
+  then fails on `com.usesense.sdk.address`.
 - **iOS:** add `pod 'UseSenseSDK', :path => '<path to usesense-ios-sdk>'`
   and `pod 'UseSenseMediaPipe', :path => '<same path>'` to the target in
-  `ios/Podfile`, then run `USESENSE_ADDRESS=1 pod install`.
+  `ios/Podfile`, then run
+  `USESENSE_ADDRESS=1 USESENSE_NATIVE_VERSION=<the local podspec's version> pod install`.
+  CocoaPods resolves one `UseSenseSDK` for the app, and the library's
+  `~> 4.14.1` refuses a local pod versioned 4.15.0;
+  `USESENSE_NATIVE_VERSION` moves that constraint to the candidate. Leave
+  it unset when the local podspec still says 4.14.x.
+
+CI never sets `useSenseNativeVersion` or `USESENSE_NATIVE_VERSION`, so it
+builds against the pins.
 
 `RNUseSenseAddress.configure` is already in `MainApplication.kt` and
 `AppDelegate.mm`; it does nothing without the flag.

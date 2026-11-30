@@ -91,9 +91,17 @@ dependencies {
     // 4.16.1: R8 keep rules (face mesh, Play services, AGP 9 launch crash) and
     // one Flow end screen.
     // TODO(HaA, SDK-42): raise to the release with com.usesense.sdk.address
-    // (expected 4.18.0) in the release that ships Human at Address, never
-    // before it is on Maven Central. Every pin: RELEASING.md, "Human at Address".
-    implementation "ai.usesense:sdk:4.16.1"
+    // (expected 4.17.0; the real number follows the native release) in the
+    // release that ships Human at Address, never before it is on Maven
+    // Central. Every pin: RELEASING.md, "Human at Address".
+    //
+    // `useSenseNativeVersion` (Gradle property, e.g. in the app's
+    // android/gradle.properties) overrides the pin for THIS library's compile,
+    // for building against a local native candidate (with useSenseAddress=true).
+    // An app-level dependency on a newer SDK does not change what this module
+    // compiles against, so the override has to be here. Unset (CI, every
+    // published install) it is the pin.
+    implementation "ai.usesense:sdk:${rootProject.findProperty('useSenseNativeVersion') ?: '4.16.1'}"
 
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${safeExtGet('kotlinVersion', '2.0.0')}"
 }

@@ -6,9 +6,13 @@
 //    after the current pin ships. Until the wrapper release that raises the
 //    pin (RELEASING.md, "Human at Address"), it is compiled only when the host
 //    sets the Gradle property `useSenseAddress=true` (android/gradle.properties)
-//    AND resolves a native SDK that has the module (declare it in the app;
-//    Gradle takes the higher version). Otherwise `src/addressStub` is compiled:
-//    same members, reports that no check runs, so every install still builds.
+//    AND points this library at a native SDK that has the module with
+//    `useSenseNativeVersion=<version>` (for example a candidate published to
+//    mavenLocal). Declaring a newer SDK in the app is not enough: this library
+//    module compiles against its own `implementation` line (android/build.gradle),
+//    so with only the app dependency `com.usesense.sdk.address` is unresolved.
+//    Otherwise `src/addressStub` is compiled: same members, reports that no
+//    check runs, so every install still builds.
 //
 // 2. The configure check (SDK-41). `RNUseSenseAddress.configure(this)` must
 //    run in the host's Application.onCreate: Android restarts the process for

@@ -25,6 +25,13 @@ Pod::Spec.new do |s|
   # installed with USESENSE_ADDRESS=1 (and a UseSenseSDK that has the module,
   # for example `pod 'UseSenseSDK', :path => ...` in the Podfile). Otherwise
   # every address call reports that no check runs here, so installs still build.
+  #
+  # A :path UseSenseSDK must satisfy the dependency below: CocoaPods resolves
+  # one version for the whole app, and a local candidate versioned past
+  # `~> <pin>` (for example 4.15.0 against `~> 4.14.1`) fails `pod install`
+  # with "could not find compatible versions". Install with
+  # USESENSE_NATIVE_VERSION=<candidate version> to move this constraint to
+  # `~> <candidate>`. Unset (CI, every published install) it is the pin.
   usesense_address = ENV["USESENSE_ADDRESS"] == "1"
   if usesense_address
     s.pod_target_xcconfig = {
@@ -90,7 +97,10 @@ Pod::Spec.new do |s|
   # 4.14.0 is the floor: SessionType.liveness (liveness-only sessions).
   # 4.14.1: one Flow end screen. `~> 4.14.1` means >= 4.14.1, < 4.15.0.
   # TODO(HaA, SDK-42): raise to the release with UseSenseAddress (expected
-  # `~> 4.16.0`) in the release that ships Human at Address, never before it is
-  # on CocoaPods trunk. Every pin: RELEASING.md, "Human at Address".
-  s.dependency "UseSenseSDK", "~> 4.14.1"
+  # `~> 4.15.0`; the real number follows the native release) in the release
+  # that ships Human at Address, never before it is on CocoaPods trunk. Every
+  # pin: RELEASING.md, "Human at Address". USESENSE_NATIVE_VERSION overrides it
+  # for a local candidate (see above).
+  usesense_native_ios = ENV["USESENSE_NATIVE_VERSION"] || "4.14.1"
+  s.dependency "UseSenseSDK", "~> #{usesense_native_ios}"
 end

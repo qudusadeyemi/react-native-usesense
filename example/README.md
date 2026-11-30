@@ -76,6 +76,32 @@ stack navigator, so the only native modules are the plugin and AsyncStorage.
 - Security reminder that pillar scores and the session signature are
   delivered to your backend via webhook, not exposed to the client
 
+### Address check (Human at Address)
+- Status of the address check this phone follows (window, route,
+  collecting, health; units, next step and end on Android; why it is
+  not working on iOS)
+- **Open** shows the native progress screen; **Stop the check** ends it
+- A Flow run that hands back `pendingReason: 'awaiting_observation'`
+  opens this screen
+
+The address bridge is behind a build flag until the native SDKs with the
+address module are released, so the example builds against the pinned
+ones. Without the flag the screen says the module is not in the build.
+To try it with a native candidate:
+
+- **Android:** set `useSenseAddress=true` in `android/gradle.properties`,
+  publish the Android SDK candidate to Maven Local
+  (`./gradlew :sdk:publishToMavenLocal` in the SDK repo, with a version
+  such as `4.18.0-local`) and add
+  `implementation "ai.usesense:sdk:4.18.0-local"` to
+  `android/app/build.gradle` (Gradle takes the higher version).
+- **iOS:** add `pod 'UseSenseSDK', :path => '<path to usesense-ios-sdk>'`
+  and `pod 'UseSenseMediaPipe', :path => '<same path>'` to the target in
+  `ios/Podfile`, then run `USESENSE_ADDRESS=1 pod install`.
+
+`RNUseSenseAddress.configure` is already in `MainApplication.kt` and
+`AppDelegate.mm`; it does nothing without the flag.
+
 ### Event Log
 - Real-time scrolling event feed
 - Timestamped entries with event type indicators

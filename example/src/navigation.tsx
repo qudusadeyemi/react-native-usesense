@@ -21,6 +21,7 @@ export type RootStackParamList = {
   EmbeddedCapture: { launch: EmbeddedLaunch };
   EventLog: undefined;
   DeviceCheck: undefined;
+  Address: undefined;
 };
 
 type RouteName = keyof RootStackParamList;

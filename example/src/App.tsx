@@ -6,6 +6,7 @@ import ResultScreen from './screens/ResultScreen';
 import EventLogScreen from './screens/EventLogScreen';
 import EmbeddedCaptureScreen from './screens/EmbeddedCaptureScreen';
 import DeviceCheckScreen, { launchCheck } from './screens/DeviceCheckScreen';
+import AddressScreen from './screens/AddressScreen';
 
 export type { RootStackParamList };
 
@@ -32,6 +33,7 @@ export default function App() {
         EventLog: { component: EventLogScreen, title: 'Event Log' },
         EmbeddedCapture: { component: EmbeddedCaptureScreen, title: 'Embedded capture' },
         DeviceCheck: { component: DeviceCheckScreen, title: 'Silent device check' },
+        Address: { component: AddressScreen, title: 'Address check' },
       }}
     />
   );

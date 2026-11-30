@@ -1,0 +1,101 @@
+// Human at Address (HaA spec 8.11, 8.14; SDK-41, SDK-42) for the
+// react-native-usesense Android library. Applied from build.gradle.
+//
+// 1. The address bridge. `src/address` calls the native
+//    `com.usesense.sdk.address` module, which only the native SDK release
+//    after the current pin ships. Until the wrapper release that raises the
+//    pin (RELEASING.md, "Human at Address"), it is compiled only when the host
+//    sets the Gradle property `useSenseAddress=true` (android/gradle.properties)
+//    AND resolves a native SDK that has the module (declare it in the app;
+//    Gradle takes the higher version). Otherwise `src/addressStub` is compiled:
+//    same members, reports that no check runs, so every install still builds.
+//
+// 2. The configure check (SDK-41). `RNUseSenseAddress.configure(this)` must
+//    run in the host's Application.onCreate: Android restarts the process for
+//    the module's geofences, location updates and boot receiver with no JS
+//    runtime. With the address bridge compiled in, every build of this library
+//    reads the app's AndroidManifest.xml, finds its Application class and
+//    prints a warning when that class does not call configure. It never fails
+//    the build. Silence it with `useSenseAddressConfigureCheck=false`.
+
+def usesenseFlag = { String name, boolean fallback ->
+    def v = rootProject.findProperty(name)
+    if (v == null && rootProject.ext.has(name)) v = rootProject.ext.get(name)
+    return v == null ? fallback : v.toString().trim().toBoolean()
+}
+
+def usesenseAddressEnabled = usesenseFlag('useSenseAddress', false)
+def usesenseAddressCheckEnabled = usesenseAddressEnabled && usesenseFlag('useSenseAddressConfigureCheck', true)
+
+android {
+    sourceSets {
+        main {
+            java.srcDirs += (usesenseAddressEnabled ? 'src/address/java' : 'src/addressStub/java')
+        }
+    }
+}
+
+/** A call to configure: `RNUseSenseAddress.configure(` or the native `UseSenseAddress.configure(`. */
+def USESENSE_CONFIGURE_CALL = ~/(?:RNUseSenseAddress|UseSenseAddress)\s*\.\s*configure\s*\(/
+
+/**
+ * Checks one Android application module directory. Returns null when the
+ * Application class calls configure, else the warning to print.
+ */
+def usesenseAddressConfigureProblem = { File appDir ->
+    def manifest = new File(appDir, 'src/main/AndroidManifest.xml')
+    if (!manifest.isFile()) return null
+    def text = manifest.getText('UTF-8')
+    // The <application> element's own android:name, not a nested component's.
+    def appTag = (text =~ /(?s)<application\b[^>]*>/)
+    if (!appTag.find()) return null
+    def nameMatch = (appTag.group() =~ /android:name\s*=\s*"([^"]+)"/)
+    def fix = 'To fix, add `RNUseSenseAddress.configure(this)` (import com.usesense.reactnative.RNUseSenseAddress) ' +
+        'to onCreate, after super.onCreate(). See the react-native-usesense README, "Address checks (Human at Address)". ' +
+        'Silence with useSenseAddressConfigureCheck=false in android/gradle.properties.'
+    if (!nameMatch.find()) {
+        return "react-native-usesense: ${appDir.name}/src/main/AndroidManifest.xml declares no Application class, " +
+            "so the address module cannot restore an address check after a cold start or reboot. " +
+            "Create one and register it as <application android:name=...>. ${fix}"
+    }
+    def simpleName = nameMatch.group(1).tokenize('.').last()
+    def sources = []
+    def srcMain = new File(appDir, 'src/main')
+    if (srcMain.isDirectory()) {
+        srcMain.eachFileRecurse { f ->
+            if (f.isFile() && (f.name == "${simpleName}.kt" || f.name == "${simpleName}.java")) sources << f
+        }
+    }
+    if (sources.isEmpty()) {
+        return "react-native-usesense: could not find the source of the Application class ${nameMatch.group(1)} " +
+            "to check that it calls RNUseSenseAddress.configure. ${fix}"
+    }
+    if (sources.any { (it.getText('UTF-8') =~ USESENSE_CONFIGURE_CALL).find() }) return null
+    def rel = appDir.toPath().relativize(sources[0].toPath()).toString()
+    return "react-native-usesense: ${appDir.name}/${rel} does not call RNUseSenseAddress.configure in onCreate. " +
+        "Without it an address check stops after the app is killed or the phone restarts, and the server " +
+        "falls back to check-ins. ${fix}"
+}
+
+// Exposed for tests and for hosts that want to run the check themselves.
+ext.usesenseAddressConfigureProblem = usesenseAddressConfigureProblem
+
+if (usesenseAddressCheckEnabled) {
+    def appDirs = []
+    gradle.projectsEvaluated {
+        rootProject.allprojects.each { p ->
+            if (p.plugins.hasPlugin('com.android.application')) appDirs << p.projectDir
+        }
+    }
+    def checkTask = tasks.register('useSenseAddressConfigureCheck') {
+        group = 'verification'
+        description = 'Warns when the host Application class does not call RNUseSenseAddress.configure (non-fatal).'
+        doLast {
+            appDirs.each { File dir ->
+                def problem = usesenseAddressConfigureProblem(dir)
+                if (problem != null) logger.warn("w: ${problem}")
+            }
+        }
+    }
+    tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn checkTask }
+}

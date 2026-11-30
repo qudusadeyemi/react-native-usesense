@@ -35,6 +35,11 @@ repositories {
     google()
 }
 
+// Human at Address: the address bridge (compiled with useSenseAddress=true
+// until the release that raises the native pins) and the build-time check that
+// the host Application calls RNUseSenseAddress.configure.
+apply from: file('usesense-address.gradle')
+
 dependencies {
     implementation "com.facebook.react:react-native:+"
 

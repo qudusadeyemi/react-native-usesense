@@ -18,6 +18,30 @@ Pod::Spec.new do |s|
 
   s.source_files = "ios/**/*.{swift,h,m}"
 
+  # Human at Address (HaA spec 8.11, 8.14; SDK-41, SDK-42). The address bridge
+  # calls the native `UseSenseAddress`, which only the iOS SDK release after
+  # the current pin ships. Until the wrapper release that raises the pin
+  # (RELEASING.md, "Human at Address"), it is compiled only when the pod is
+  # installed with USESENSE_ADDRESS=1 (and a UseSenseSDK that has the module,
+  # for example `pod 'UseSenseSDK', :path => ...` in the Podfile). Otherwise
+  # every address call reports that no check runs here, so installs still build.
+  usesense_address = ENV["USESENSE_ADDRESS"] == "1"
+  if usesense_address
+    s.pod_target_xcconfig = {
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "$(inherited) USESENSE_ADDRESS",
+    }
+    # SDK-41: warn (never fail) when the AppDelegate does not call
+    # RNUseSenseAddress configureWithLaunchOptions. USESENSE_ADDRESS_CHECK=0 skips it.
+    unless ENV["USESENSE_ADDRESS_CHECK"] == "0"
+      s.script_phase = {
+        :name => "[react-native-usesense] Check the address module is configured",
+        :script => 'bash "${PODS_TARGET_SRCROOT}/ios/usesense-address-check.sh" "${PODS_ROOT}/.."',
+        :execution_position => :before_compile,
+        :always_out_of_date => "1",
+      }
+    end
+  end
+
   # React Native dependency (supports both old and new architecture)
   install_modules_dependencies(s)
 

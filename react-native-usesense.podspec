@@ -18,6 +18,37 @@ Pod::Spec.new do |s|
 
   s.source_files = "ios/**/*.{swift,h,m}"
 
+  # Human at Address (HaA spec 8.11, 8.14; SDK-41, SDK-42). The address bridge
+  # calls the native `UseSenseAddress`, which only the iOS SDK release after
+  # the current pin ships. Until the wrapper release that raises the pin
+  # (RELEASING.md, "Human at Address"), it is compiled only when the pod is
+  # installed with USESENSE_ADDRESS=1 (and a UseSenseSDK that has the module,
+  # for example `pod 'UseSenseSDK', :path => ...` in the Podfile). Otherwise
+  # every address call reports that no check runs here, so installs still build.
+  #
+  # A :path UseSenseSDK must satisfy the dependency below: CocoaPods resolves
+  # one version for the whole app, and a local candidate versioned past
+  # `~> <pin>` (for example 4.15.0 against `~> 4.14.1`) fails `pod install`
+  # with "could not find compatible versions". Install with
+  # USESENSE_NATIVE_VERSION=<candidate version> to move this constraint to
+  # `~> <candidate>`. Unset (CI, every published install) it is the pin.
+  usesense_address = ENV["USESENSE_ADDRESS"] == "1"
+  if usesense_address
+    s.pod_target_xcconfig = {
+      "SWIFT_ACTIVE_COMPILATION_CONDITIONS" => "$(inherited) USESENSE_ADDRESS",
+    }
+    # SDK-41: warn (never fail) when the AppDelegate does not call
+    # RNUseSenseAddress configureWithLaunchOptions. USESENSE_ADDRESS_CHECK=0 skips it.
+    unless ENV["USESENSE_ADDRESS_CHECK"] == "0"
+      s.script_phase = {
+        :name => "[react-native-usesense] Check the address module is configured",
+        :script => 'bash "${PODS_TARGET_SRCROOT}/ios/usesense-address-check.sh" "${PODS_ROOT}/.."',
+        :execution_position => :before_compile,
+        :always_out_of_date => "1",
+      }
+    end
+  end
+
   # React Native dependency (supports both old and new architecture)
   install_modules_dependencies(s)
 
@@ -65,5 +96,11 @@ Pod::Spec.new do |s|
   # RAM, storage) the server scores; 4.13.0 scored them 0 on every iOS check.
   # 4.14.0 is the floor: SessionType.liveness (liveness-only sessions).
   # 4.14.1: one Flow end screen. `~> 4.14.1` means >= 4.14.1, < 4.15.0.
-  s.dependency "UseSenseSDK", "~> 4.14.1"
+  # TODO(HaA, SDK-42): raise to the release with UseSenseAddress (expected
+  # `~> 4.15.0`; the real number follows the native release) in the release
+  # that ships Human at Address, never before it is on CocoaPods trunk. Every
+  # pin: RELEASING.md, "Human at Address". USESENSE_NATIVE_VERSION overrides it
+  # for a local candidate (see above).
+  usesense_native_ios = ENV["USESENSE_NATIVE_VERSION"] || "4.14.1"
+  s.dependency "UseSenseSDK", "~> #{usesense_native_ios}"
 end

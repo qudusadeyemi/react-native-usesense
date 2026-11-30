@@ -68,8 +68,10 @@ PINS = {
         Pin("ios/usesense_flutter.podspec", r"s\.dependency 'UseSenseSDK', '~> " + V + "'", "ios", "tilde"),
     ],
     "react-native": [
-        Pin("android/build.gradle", r'implementation "ai\.usesense:sdk:' + V + '"', "android", "exact"),
-        Pin("react-native-usesense.podspec", r's\.dependency "UseSenseSDK", "~> ' + V + '"', "ios", "tilde"),
+        # The default of `useSenseNativeVersion` (a local-candidate override) is the pin.
+        Pin("android/build.gradle", r'implementation "ai\.usesense:sdk:\$\{rootProject\.findProperty\(\'useSenseNativeVersion\'\) \?: \'' + V + r"'\}\"", "android", "exact"),
+        # The default of USESENSE_NATIVE_VERSION (a local-candidate override) is the pin.
+        Pin("react-native-usesense.podspec", r'usesense_native_ios = ENV\["USESENSE_NATIVE_VERSION"\] \|\| "' + V + '"', "ios", "tilde"),
         Pin("README.md", r"pinned to\s+`~> " + V + "`", "ios", "tilde"),
         # The example's committed lock is regenerated with `pod update`, never edited.
         Pin("example/ios/Podfile.lock", r"^  - UseSenseSDK \(" + V + r"\)", "ios", "exact", bump=False),

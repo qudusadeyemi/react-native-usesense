@@ -120,6 +120,44 @@ async function requestCameraPermission() {
 
 The bridge handles threading automatically. `initialize()` and `startSession()` are async — always await them. Event callbacks fire on the JS thread.
 
+### Address checks (Human at Address): native setup
+
+An address check runs over a few nights, mostly while your app is closed. The OS
+restarts (Android) or relaunches (iOS) your app in the background for it, before
+any JavaScript runs, so the address module is configured in **native code at
+launch**, not from JS. Add exactly one line per platform:
+
+| Platform | File and place | Line |
+|----------|----------------|------|
+| Android | `MainApplication.kt`, `onCreate()`, after `super.onCreate()` | `RNUseSenseAddress.configure(this, "yourscheme")` (import `com.usesense.reactnative.RNUseSenseAddress`) |
+| iOS | `AppDelegate.mm`, `application:didFinishLaunchingWithOptions:`, before `return` | `[RNUseSenseAddress configureWithLaunchOptions:launchOptions deepLinkScheme:@"yourscheme"];` (`#import "RNUseSenseAddress.h"`) |
+
+Use `configure(this)` / `deepLinkScheme:nil` when you do not use reminder links.
+Both lines are safe to ship today: they do nothing until an address check runs
+on the phone, and nothing on a build without the address module.
+
+A build warns (it never fails) when a line is missing: a Gradle task reads the
+`Application` class named in your `AndroidManifest.xml`, and an Xcode build
+phase of the `react-native-usesense` pod reads your AppDelegate. Turn them off
+with `useSenseAddressConfigureCheck=false` in `android/gradle.properties` or
+`USESENSE_ADDRESS_CHECK=0 pod install`.
+
+Until a release of this package pins the native SDKs with the address module
+(expected Android 4.17.0, iOS 4.15.0; the real numbers follow the native
+release), opt in to the address bridge against a native candidate:
+
+- Android, in `android/gradle.properties`: `useSenseAddress=true` and
+  `useSenseNativeVersion=<candidate>` (the library compiles against its own
+  `ai.usesense:sdk` line; an app-level dependency on a newer SDK does not
+  change it, so without the property the build fails on
+  `com.usesense.sdk.address`).
+- iOS: `USESENSE_ADDRESS=1 pod install`, with
+  `USESENSE_NATIVE_VERSION=<candidate>` when the `:path` `UseSenseSDK` is
+  versioned past the library's `~> 4.14.1` (CocoaPods resolves one version
+  for the app, so a 4.15.0 local pod otherwise fails to resolve). The JS side (`UseSenseAddress`), the Flow
+result (`state: 'pending'`, `pendingReason: 'awaiting_observation'`) and the
+reminder links are in the README, "Address checks (Human at Address)".
+
 ## Architecture Overview
 
 ```
@@ -337,3 +375,8 @@ Server: webhook.session_id === "ses_abc123" → grant access in database
 - [ ] Test error handling for all common error codes
 - [ ] Test on low-end devices to verify performance
 - [ ] Remove any sandbox-specific logging before release
+- [ ] If your Flows verify addresses (Human at Address): the native `configure`
+      line is in `MainApplication.onCreate` and the AppDelegate (no build
+      warning), your app handles `pendingReason: 'awaiting_observation'`, and the
+      native SDKs' background location declarations (Play Console, App Store
+      privacy answers) are done

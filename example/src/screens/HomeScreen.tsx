@@ -313,6 +313,11 @@ export default function HomeScreen({ navigation }: Props) {
         sdkToken: data.sdkToken,
         apiBaseUrl: API_BASE,
       });
+      if (result.pendingReason === 'awaiting_observation') {
+        // An address check now runs over the next few nights.
+        navigation.navigate('Address');
+        return;
+      }
       Alert.alert(
         'Flow Finished',
         `State: ${result.state}${result.outcome ? `\nOutcome: ${result.outcome}` : ''}`,
@@ -587,6 +592,13 @@ export default function HomeScreen({ navigation }: Props) {
         onPress={() => navigation.navigate('DeviceCheck')}
       >
         <Text style={styles.eventLogLinkText}>Silent device check (Your KYC)</Text>
+      </TouchableOpacity>
+
+      <TouchableOpacity
+        style={styles.eventLogLink}
+        onPress={() => navigation.navigate('Address')}
+      >
+        <Text style={styles.eventLogLinkText}>Address check (Human at Address)</Text>
       </TouchableOpacity>
 
       <TouchableOpacity

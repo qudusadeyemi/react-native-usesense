@@ -15,6 +15,8 @@ class UseSensePackage : ReactPackage {
             UseSenseFlowsModule(reactContext),
             // Headless silent device check for Your KYC (no UI).
             UseSenseDeviceCheckModule(reactContext),
+            // Human at Address: status, progress screen, stop, reminder links.
+            UseSenseAddressModule(reactContext),
         )
     }
 

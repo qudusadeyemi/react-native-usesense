@@ -26,7 +26,7 @@ jest.mock('react-native', () => ({
   },
 }));
 
-import { FlowError, UseSenseFlows } from '../flows';
+import { FlowError, UseSenseFlows, mapFlowRunResult } from '../flows';
 import type { FlowErrorCode } from '../flows';
 
 describe('UseSenseFlows.runFlow', () => {
@@ -50,8 +50,51 @@ describe('UseSenseFlows.runFlow', () => {
       flowRunId: 'fr_1',
       state: 'completed',
       outcome: 'APPROVE',
+      pendingReason: null,
     });
     expect(runFlowMock).toHaveBeenCalledWith('fr_1', 'tok_a', null, null, null);
+  });
+
+  it('surfaces a run waiting on an address check as pending, awaiting_observation', async () => {
+    runFlowMock.mockResolvedValue({
+      flowRunId: 'fr_haa',
+      state: 'pending',
+      outcome: null,
+      pendingReason: 'awaiting_observation',
+    });
+
+    const result = await UseSenseFlows.runFlow({ flowRunId: 'fr_haa', sdkToken: 'tok_h' });
+
+    expect(result).toEqual({
+      flowRunId: 'fr_haa',
+      state: 'pending',
+      outcome: null,
+      pendingReason: 'awaiting_observation',
+    });
+  });
+
+  it('keeps pendingReason null outside the pending state and for an empty reason', async () => {
+    runFlowMock.mockResolvedValue({
+      flowRunId: 'fr_x',
+      state: 'completed',
+      outcome: 'APPROVE',
+      pendingReason: 'awaiting_observation',
+    });
+    expect((await UseSenseFlows.runFlow({ flowRunId: 'fr_x', sdkToken: 't' })).pendingReason).toBeNull();
+
+    runFlowMock.mockResolvedValue({ flowRunId: 'fr_y', state: 'pending', outcome: null, pendingReason: '' });
+    expect((await UseSenseFlows.runFlow({ flowRunId: 'fr_y', sdkToken: 't' })).pendingReason).toBeNull();
+
+    // An older native bridge sends no pendingReason at all.
+    runFlowMock.mockResolvedValue({ flowRunId: 'fr_z', state: 'pending', outcome: null });
+    expect((await UseSenseFlows.runFlow({ flowRunId: 'fr_z', sdkToken: 't' })).pendingReason).toBeNull();
+  });
+
+  it('passes a pending reason a newer native SDK adds through as is', () => {
+    expect(
+      mapFlowRunResult({ flowRunId: 'fr_n', state: 'pending', outcome: null, pendingReason: 'awaiting_something' })
+        .pendingReason,
+    ).toBe('awaiting_something');
   });
 
   it('surfaces a cancelled run as outcome null', async () => {

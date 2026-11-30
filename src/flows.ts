@@ -98,17 +98,48 @@ function normaliseCode(code: unknown): FlowErrorCode {
     : 'unknown';
 }
 
+/**
+ * Why a run handed back in state `pending` is waiting.
+ * `awaiting_observation`: the person set up an address check (Human at
+ * Address observation step); the phone now confirms the address over a few
+ * nights, or the person checks in, and the decision arrives later by
+ * webhook. `UseSenseAddress.status()` and `open()` show its progress.
+ */
+export type FlowPendingReason = 'awaiting_observation';
+
 /** Result returned to the host app's `runFlow` promise on terminal state. */
 export interface FlowRunResult {
   flowRunId: string;
   state: FlowRunState;
   outcome: FlowOutcome | null;
+  /**
+   * Set when `state` is `pending`: why the run is waiting (Android
+   * `FlowRunResult.pendingReason`, iOS `FlowRunResult.awaitingObservation`).
+   * Null otherwise. One of `FlowPendingReason`; a reason a newer native SDK
+   * adds passes through as is.
+   */
+  pendingReason: FlowPendingReason | string | null;
 }
 
 interface NativeFlowRunResult {
   flowRunId: string;
   state: FlowRunState;
   outcome: FlowOutcome | null;
+  pendingReason?: string | null;
+}
+
+/** Map the native result onto `FlowRunResult`. */
+export function mapFlowRunResult(native: NativeFlowRunResult): FlowRunResult {
+  const reason =
+    native.state === 'pending' && typeof native.pendingReason === 'string' && native.pendingReason.length > 0
+      ? native.pendingReason
+      : null;
+  return {
+    flowRunId: native.flowRunId,
+    state: native.state,
+    outcome: native.outcome ?? null,
+    pendingReason: reason,
+  };
 }
 
 /**
@@ -351,7 +382,9 @@ export const UseSenseFlows = {
   /**
    * Run an operator-authored Flow inside the host app. Resolves with a
    * [FlowRunResult] when the run reaches a terminal state (completed,
-   * cancelled, errored, abandoned). Rejects with a [FlowError] on transport
+   * cancelled, errored, abandoned), is held for review (awaiting_review), or
+   * waits for an address check (pending, `pendingReason`
+   * `awaiting_observation`). Rejects with a [FlowError] on transport
    * / token / unsupported-action faults.
    */
   async runFlow(options: RunFlowOptions): Promise<FlowRunResult> {
@@ -363,11 +396,7 @@ export const UseSenseFlows = {
         options.appearance ?? null,
         options.copy ?? null,
       );
-      return {
-        flowRunId: native.flowRunId,
-        state: native.state,
-        outcome: native.outcome,
-      };
+      return mapFlowRunResult(native);
     } catch (e) {
       // RN bridge errors are surfaced as `Error` with `.code` and `.message`
       // properties when the native side calls `reject(code, message, null)`.

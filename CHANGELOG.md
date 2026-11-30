@@ -4,6 +4,40 @@ All notable changes to react-native-usesense will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- **Human at Address (address checks over a few nights).** `UseSenseAddress`:
+  `status()`, `isActive()`, `open()` (the native progress screen), `stop()`,
+  `clear()`, `setLinkScheme()`, `handleLink()`, `addLinkListener()`,
+  `handleNotification()` and `isAvailable()` (a Promise), with one status
+  shape on Android and iOS and the Flutter wrapper's method names.
+  `setDeepLinkScheme()` and `handleUrl()` are deprecated aliases. Without the
+  native address module every call resolves to a no-op result and never
+  throws; `apiBaseUrl` is passed on only when given, so a staging API is never
+  reset to production.
+- **`FlowRunResult.pendingReason`**: a run with an address observation step
+  hands back `state: 'pending'` and `pendingReason: 'awaiting_observation'`
+  (Android `pendingReason`, iOS `awaitingObservation`). Null otherwise.
+- **`RNUseSenseAddress`**, the native line for `MainApplication.onCreate`
+  (`RNUseSenseAddress.configure(this, "yourscheme")`) and the AppDelegate
+  (`[RNUseSenseAddress configureWithLaunchOptions:launchOptions deepLinkScheme:@"yourscheme"]`).
+  `configure` must run in native code at launch, not from JS.
+- **Build-time check** (a warning, never an error) when the configure line is
+  missing: a Gradle task reads the app's `Application` class, an Xcode build
+  phase reads the AppDelegate.
+
+### Notes
+
+- The address module ships in native SDKs not released yet (expected Android
+  4.17.0, iOS 4.15.0; the real numbers follow the native release). Until this
+  package pins them, the bridge is compiled only with `useSenseAddress=true`
+  plus `useSenseNativeVersion=<candidate>` (Gradle) or `USESENSE_ADDRESS=1 pod
+  install` (plus `USESENSE_NATIVE_VERSION=<candidate>` for a `:path` pod past
+  the pin); otherwise every address call behaves as if no check ran. Native
+  pins are unchanged. See RELEASING.md, "Human at Address".
+
 ## [2.10.1] - 2026-11-21
 
 ### Fixed

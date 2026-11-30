@@ -65,6 +65,9 @@ class UseSenseFlowsModule: NSObject {
                         "flowRunId": r.flowRunId,
                         "state": Self.stateWire(r.state),
                         "outcome": r.outcome.map(Self.outcomeWire) as Any,
+                        // `awaiting_observation` after an address observation
+                        // setup (state pending); nil without the address module.
+                        "pendingReason": UseSenseAddressBridge.pendingReason(r) as Any,
                     ])
                 case .failure(let e):
                     reject(e.code.rawValue, e.message, nil)

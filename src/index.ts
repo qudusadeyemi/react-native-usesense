@@ -545,6 +545,7 @@ export {
   FlowError,
   type FlowErrorCode,
   type FlowOutcome,
+  type FlowPendingReason,
   type FlowRunResult,
   type FlowRunState,
   type RunFlowOptions,
@@ -560,3 +561,20 @@ export {
   type AppearanceCapture,
   type CaptureCopy,
 } from './flows';
+
+// Human at Address: the address check a Flow's observation step sets up.
+// `configure` runs in native host code (see README); the rest is here.
+export {
+  UseSenseAddress,
+  AddressError,
+  isAddressLink,
+  normaliseAddressScheme,
+  type AddressErrorCode,
+  type AddressHealth,
+  type AddressLinkOptions,
+  type AddressLinkSubscription,
+  type AddressNextAction,
+  type AddressObservationStatus,
+  type AddressOpenResult,
+  type AddressRoute,
+} from './address';

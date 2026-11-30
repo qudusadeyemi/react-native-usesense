@@ -6,6 +6,7 @@ import com.facebook.react.bridge.ReactApplicationContext
 import com.facebook.react.bridge.ReactContextBaseJavaModule
 import com.facebook.react.bridge.ReactMethod
 import com.facebook.react.bridge.ReadableMap
+import com.usesense.reactnative.address.AddressBridge
 import com.usesense.sdk.flows.FlowAppearance
 import com.usesense.sdk.flows.FlowCopy
 import com.usesense.sdk.flows.FlowError
@@ -66,6 +67,10 @@ class UseSenseFlowsModule(private val reactContext: ReactApplicationContext) :
                     val outcomeStr = result.outcome?.let { outcomeWire(it) }
                     if (outcomeStr != null) putString("outcome", outcomeStr)
                     else putNull("outcome")
+                    // `awaiting_observation` after an address observation setup
+                    // (state pending); null on a native SDK without the module.
+                    val reason = runCatching { AddressBridge.pendingReason(result) }.getOrNull()
+                    if (reason != null) putString("pendingReason", reason) else putNull("pendingReason")
                 }
                 promise.resolve(map)
             }

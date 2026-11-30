@@ -10,8 +10,13 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 - **Human at Address (address checks over a few nights).** `UseSenseAddress`:
   `status()`, `isActive()`, `open()` (the native progress screen), `stop()`,
-  `clear()`, `setDeepLinkScheme()`, `handleUrl()`, `addLinkListener()` and
-  `handleNotification()`, with one status shape on Android and iOS.
+  `clear()`, `setLinkScheme()`, `handleLink()`, `addLinkListener()`,
+  `handleNotification()` and `isAvailable()` (a Promise), with one status
+  shape on Android and iOS and the Flutter wrapper's method names.
+  `setDeepLinkScheme()` and `handleUrl()` are deprecated aliases. Without the
+  native address module every call resolves to a no-op result and never
+  throws; `apiBaseUrl` is passed on only when given, so a staging API is never
+  reset to production.
 - **`FlowRunResult.pendingReason`**: a run with an address observation step
   hands back `state: 'pending'` and `pendingReason: 'awaiting_observation'`
   (Android `pendingReason`, iOS `awaitingObservation`). Null otherwise.
@@ -26,10 +31,12 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 ### Notes
 
 - The address module ships in native SDKs not released yet (expected Android
-  4.18.0, iOS 4.16.0). Until this package pins them, the bridge is compiled
-  only with `useSenseAddress=true` (Gradle) or `USESENSE_ADDRESS=1 pod install`;
-  otherwise every address call behaves as if no check ran. Native pins are
-  unchanged. See RELEASING.md, "Human at Address".
+  4.17.0, iOS 4.15.0; the real numbers follow the native release). Until this
+  package pins them, the bridge is compiled only with `useSenseAddress=true`
+  plus `useSenseNativeVersion=<candidate>` (Gradle) or `USESENSE_ADDRESS=1 pod
+  install` (plus `USESENSE_NATIVE_VERSION=<candidate>` for a `:path` pod past
+  the pin); otherwise every address call behaves as if no check ran. Native
+  pins are unchanged. See RELEASING.md, "Human at Address".
 
 ## [2.10.1] - 2026-11-21
 

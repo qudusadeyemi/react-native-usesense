@@ -10,7 +10,8 @@ import com.usesense.sdk.flows.FlowRunResult
 
 /**
  * The address bridge, built against a native SDK that ships
- * `com.usesense.sdk.address` (Android 4.18.0 and later, HaA Phase 2).
+ * `com.usesense.sdk.address` (expected Android 4.17.0 and later, HaA Phase 2;
+ * the real number follows the native release).
  *
  * Compiled only with the Gradle property `useSenseAddress=true` until the
  * release that raises the native pin; `src/addressStub` stands in otherwise.

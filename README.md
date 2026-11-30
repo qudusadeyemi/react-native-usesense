@@ -299,13 +299,18 @@ resolves with `state: 'pending'` and `pendingReason: 'awaiting_observation'`; th
 decision reaches your server by webhook later. `UseSenseAddress` shows the check's
 progress, stops it, and handles the reminder links.
 
-> **Availability.** The address module ships in the native SDKs Android 4.18.0 and
-> iOS 4.16.0, which are not released yet. Until a release of this package pins
-> them, the address bridge is compiled only when you opt in (Android
-> `useSenseAddress=true` in `android/gradle.properties`; iOS
-> `USESENSE_ADDRESS=1 pod install`) against a native SDK that has the module.
-> Without it every `UseSenseAddress` call behaves as if no check ran on the phone,
-> and the native lines below compile and do nothing.
+> **Availability.** The address module ships in the native SDKs expected as
+> Android 4.17.0 and iOS 4.15.0 (the real numbers follow the native release),
+> which are not released yet. Until a release of this package pins them, the
+> address bridge is compiled only when you opt in against a native SDK that has
+> the module. Android, in `android/gradle.properties`: `useSenseAddress=true`
+> and `useSenseNativeVersion=<that version>` (the library compiles against its
+> own `ai.usesense:sdk` line, which an app-level dependency does not change).
+> iOS: `USESENSE_ADDRESS=1 pod install`, plus
+> `USESENSE_NATIVE_VERSION=<that version>` when a `:path` `UseSenseSDK` is
+> versioned past this package's `~> 4.14.1`.
+> Without the opt-in every `UseSenseAddress` call behaves as if no check ran on
+> the phone, and the native lines below compile and do nothing.
 
 ### 1. The two native lines (required)
 
@@ -384,16 +389,24 @@ await UseSenseAddress.clear();                    // sign-out: forget everything
 
 | Call | What it does |
 |------|--------------|
-| `isAvailable()` | True when this build includes the native address module. |
+| `isAvailable()` | Resolves `true` when this build includes the native address module. |
 | `status()` | The check this phone follows, or `null`. One shape on both platforms; a field one platform does not report is `null` (Android: `unitsConfirmed`, `unitsNeeded`, `nextAction`, `endsAt`, `queuedBursts`; iOS: `claimId`, `expiresAt`, `notWorkingReason`). |
 | `isActive()` | True when an address check is held on this phone. |
 | `open()` | Shows the progress screen (check-ins and door capture start from it). Resolves `{ opened, status }` when it closes; `{ opened: false }` when no check runs. |
 | `stop()` | Stops collection, uploads what is queued and ends the window as `cancelled` on the server. |
 | `clear()` | Forgets the tokens, reminders and notifications on this phone. Sends nothing; call `stop()` first to end the check. |
-| `setDeepLinkScheme(scheme, { apiBaseUrl })` | Sets the reminder links' scheme at runtime, when the app learns it after launch. Resolves `false` for a scheme the server refuses. |
-| `handleUrl(url, { apiBaseUrl })` | Handles a `yourscheme://prompt` link: swaps its one-time code for the address token and shows the progress screen. `false` for any other URL. |
-| `addLinkListener({ apiBaseUrl })` | Sends the launch URL and every later `Linking` URL to `handleUrl`. |
-| `handleNotification()` | Android, when your app routes the module's notification taps through its own activity: handles the launch intent (later taps are handled for you). Always `false` on iOS. |
+| `setLinkScheme(scheme, { apiBaseUrl })` | Sets the reminder links' scheme at runtime, when the app learns it after launch. Resolves `false` for a scheme the server refuses. |
+| `handleLink(url, { apiBaseUrl })` | Handles a `yourscheme://prompt` link: swaps its one-time code for the address token and shows the progress screen. `false` for any other URL. |
+| `addLinkListener({ apiBaseUrl })` | Sends the launch URL and every later `Linking` URL to `handleLink`. |
+| `handleNotification()` | Android, when your app routes the module's notification taps through its own activity: handles the launch intent once (later taps are handled for you; the same tap again resolves `false`). Always `false` on iOS. |
+
+`apiBaseUrl` is optional everywhere: leave it out to keep the API already set
+(by the native `configure` line or an earlier call), so a staging API is never
+reset to production. Without the native address module every call resolves
+(`false`, `null` or `{ opened: false }`) and none throws. The names match the
+Flutter wrapper; `setDeepLinkScheme` and `handleUrl` remain as deprecated
+aliases. A second `open()` while one is showing resolves the first with
+`{ opened: false }` (Android).
 
 **Reminder links.** Register `yourscheme` for your app (an `intent-filter` with
 `<data android:scheme="yourscheme" />` on your main activity; a URL type in

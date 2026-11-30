@@ -143,9 +143,18 @@ with `useSenseAddressConfigureCheck=false` in `android/gradle.properties` or
 `USESENSE_ADDRESS_CHECK=0 pod install`.
 
 Until a release of this package pins the native SDKs with the address module
-(Android 4.18.0, iOS 4.16.0), opt in to the address bridge with
-`useSenseAddress=true` (`android/gradle.properties`) and
-`USESENSE_ADDRESS=1 pod install`. The JS side (`UseSenseAddress`), the Flow
+(expected Android 4.17.0, iOS 4.15.0; the real numbers follow the native
+release), opt in to the address bridge against a native candidate:
+
+- Android, in `android/gradle.properties`: `useSenseAddress=true` and
+  `useSenseNativeVersion=<candidate>` (the library compiles against its own
+  `ai.usesense:sdk` line; an app-level dependency on a newer SDK does not
+  change it, so without the property the build fails on
+  `com.usesense.sdk.address`).
+- iOS: `USESENSE_ADDRESS=1 pod install`, with
+  `USESENSE_NATIVE_VERSION=<candidate>` when the `:path` `UseSenseSDK` is
+  versioned past the library's `~> 4.14.1` (CocoaPods resolves one version
+  for the app, so a 4.15.0 local pod otherwise fails to resolve). The JS side (`UseSenseAddress`), the Flow
 result (`state: 'pending'`, `pendingReason: 'awaiting_observation'`) and the
 reminder links are in the README, "Address checks (Human at Address)".
 

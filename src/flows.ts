@@ -302,6 +302,63 @@ export interface CaptureCopy {
 }
 
 /**
+ * Upload progress copy (UPLOAD-v1, `copy.upload`): the words on the thumbnail
+ * tray, the inline upload card and the face scan upload sheet. Separate from
+ * the face-capture `capture.upload` group, which keeps its own keys.
+ *
+ * Placeholders the native SDK fills: `{item}` (one of `itemPhoto`,
+ * `itemDocument`, `itemScan`), `{sent}` and `{total}` (sizes), `{n}`
+ * (photo number), `{added}`, `{sending}` and `{waiting}` (counts). A
+ * missing or blank key keeps the shipped English string.
+ */
+export interface UploadCopy {
+  /** Default: "Getting your photo ready". */
+  preparing?: string;
+  /** Default: "Sending your {item}". */
+  sending?: string;
+  /** Default: "{sent} of {total}". */
+  sendingSize?: string;
+  /** Default: "Checking it can be read". */
+  checking?: string;
+  /** Default: "Checking your photo". */
+  checkingPhoto?: string;
+  /** Default: "Usually under 10 seconds". */
+  checkingHint?: string;
+  /** Default: "This can take up to 20 seconds". */
+  checkingHintLong?: string;
+  /** Default: "Photo {n} added". */
+  added?: string;
+  /** Default: "Document received". */
+  documentAdded?: string;
+  /** Default: "This is taking longer than usual". */
+  slow?: string;
+  /** Default: "Still sending. Keep waiting, or try again on a better connection.". */
+  verySlow?: string;
+  /** Default: "Keep waiting". */
+  keepWaiting?: string;
+  /** Default: "You're offline. Your photos are saved and will send when you're back online.". */
+  offline?: string;
+  /** Default: "Couldn't send this {item}. Your {item} is saved.". */
+  failed?: string;
+  /** Default: "Try again". */
+  retry?: string;
+  /** Default: "Retake photo {n}". */
+  retake?: string;
+  /** Default: "Cancel". */
+  cancel?: string;
+  /** Default: "Finishing your uploads". */
+  waiting?: string;
+  /** Default: "{added} added · {sending} sending · {waiting} waiting". */
+  summary?: string;
+  /** Default: "photo". */
+  itemPhoto?: string;
+  /** Default: "document". */
+  itemDocument?: string;
+  /** Default: "scan". */
+  itemScan?: string;
+}
+
+/**
  * White-label copy overrides. Used by every capture screen (session mode,
  * through `BrandingConfig.copy`) and by the Flow runner (`runFlow`). An
  * omitted key keeps the dashboard copy, then the built-in copy. Mirrors
@@ -352,6 +409,8 @@ export interface FlowCopy {
   help?: Record<string, string>;
   /** Capture-screen strings (BRAND-v1 section 5). */
   capture?: CaptureCopy;
+  /** Upload progress strings (UPLOAD-v1, `copy.upload`). */
+  upload?: UploadCopy;
 }
 
 /** Options for `UseSenseFlows.runFlow`. */

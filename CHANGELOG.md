@@ -8,6 +8,18 @@ This project adheres to [Semantic Versioning](https://semver.org/).
 
 ### Added
 
+- **Upload experience pass-through (UPLOAD-v1).** `FlowCopy.upload`
+  (`UploadCopy`, wire path `copy.upload`) types every upload copy key; it is
+  forwarded to the native SDKs like the other copy groups. `UPLOAD_STARTED` /
+  `UPLOAD_PROGRESS` / `UPLOAD_COMPLETED` now carry the per-item fields
+  `item_id`, `kind`, `bytes_sent`, `bytes_total` and `percent` when the native
+  SDK sends them, typed on the new `event.upload` (`UseSenseUploadInfo`,
+  `UploadItemKind`, `parseUploadInfo`). New `UPLOAD_FAILED` event type
+  (`item_id`, `kind`, `reason`, `retryable`), forwarded by both native modules.
+  Missing fields from older native SDKs leave `event.upload` empty. The
+  Android module now converts event payload values it cannot bridge to strings
+  instead of throwing.
+
 - **Human at Address (address checks over a few nights).** `UseSenseAddress`:
   `status()`, `isActive()`, `open()` (the native progress screen), `stop()`,
   `clear()`, `setLinkScheme()`, `handleLink()`, `addLinkListener()`,

@@ -445,7 +445,10 @@ class UseSenseModule: RCTEventEmitter {
         case .decisionReceived: return "DECISION_RECEIVED"
         case .imageQualityCheck: return "IMAGE_QUALITY_CHECK"
         case .error: return "ERROR"
-        @unknown default: return "UNKNOWN"
+        // UPLOAD_FAILED is matched by its raw value, so this builds against
+        // native SDKs with and without the case (UPLOAD-v1).
+        @unknown default:
+            return type.rawValue == "upload_failed" ? "UPLOAD_FAILED" : "UNKNOWN"
         }
     }
 

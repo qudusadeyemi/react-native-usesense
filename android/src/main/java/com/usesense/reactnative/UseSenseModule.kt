@@ -242,13 +242,37 @@ class UseSenseModule(private val reactContext: ReactApplicationContext) :
         eventUnsubscribe?.invoke()
         eventUnsubscribe = UseSense.onEvent { event ->
             val map = Arguments.createMap().apply {
+                // The enum name passes through, so UPLOAD_FAILED (UPLOAD-v1)
+                // reaches JS from native SDKs that send it.
                 putString("type", event.type.name)
                 putDouble("timestamp", event.timestamp.toDouble())
-                if (event.data != null) {
-                    putMap("data", Arguments.makeNativeMap(event.data as Map<String, Any>))
-                }
+                event.data?.let { putMap("data", eventDataMap(it)) }
             }
             sendEvent("UseSenseEvent", map)
+        }
+    }
+
+    /**
+     * The event payload as a bridge map. Per-item upload fields (item_id,
+     * kind, bytes_sent, bytes_total, percent, reason, retryable) keep their
+     * types. If the bridge cannot carry some value, the map is rebuilt flat
+     * with that value sent as its string, so an unexpected value never throws.
+     */
+    @Suppress("UNCHECKED_CAST")
+    private fun eventDataMap(data: Map<String, Any?>): WritableMap =
+        runCatching<WritableMap> { Arguments.makeNativeMap(data as Map<String, Any>) }
+            .getOrElse { flatEventDataMap(data) }
+
+    private fun flatEventDataMap(data: Map<String, Any?>): WritableMap = Arguments.createMap().apply {
+        data.forEach { (key, value) ->
+            when (value) {
+                null -> putNull(key)
+                is String -> putString(key, value)
+                is Boolean -> putBoolean(key, value)
+                is Int -> putInt(key, value)
+                is Number -> putDouble(key, value.toDouble())
+                else -> putString(key, value.toString())
+            }
         }
     }
 

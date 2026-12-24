@@ -2,6 +2,7 @@ import { NativeModules, NativeEventEmitter, Platform } from 'react-native';
 import type { FlowAppearance, FlowCopy } from './flows';
 import { invalidConfig, validateClientToken, validateRequest } from './validation';
 import { bridged, type UseSenseErrorCode } from './errors';
+import { isUploadEventType, parseUploadInfo, type UseSenseUploadInfo } from './upload';
 
 const LINKING_ERROR =
   `react-native-usesense: the native module could not be found.\n\n` +
@@ -237,6 +238,8 @@ export type UseSenseEventType =
   | 'UPLOAD_STARTED'
   | 'UPLOAD_PROGRESS'
   | 'UPLOAD_COMPLETED'
+  /** An upload item could not be sent; the run stays open (UPLOAD-v1). */
+  | 'UPLOAD_FAILED'
   | 'COMPLETE_STARTED'
   | 'DECISION_RECEIVED'
   | 'IMAGE_QUALITY_CHECK'
@@ -248,8 +251,18 @@ export interface UseSenseEvent {
   type: UseSenseEventType;
   /** Unix epoch milliseconds. */
   timestamp: number;
-  /** Event-specific payload. Opaque strings; never contains scoring data. */
+  /**
+   * Event-specific payload; never contains scoring data. iOS sends strings;
+   * Android keeps numbers and booleans (for example `bytes_sent`).
+   */
   data?: Record<string, string>;
+  /**
+   * The per-item upload fields (`item_id`, `kind`, `bytes_sent`,
+   * `bytes_total`, `percent`, `reason`, `retryable`), typed, on every
+   * `UPLOAD_*` event. Empty (`{}`) when the native SDK predates UPLOAD-v1;
+   * absent on other events.
+   */
+  upload?: UseSenseUploadInfo;
 }
 
 /** Handle returned by `UseSense.addListener`. */
@@ -260,6 +273,15 @@ export interface UseSenseSubscription {
 // ─── Implementation ──────────────────────────────────────────────────────
 
 const eventEmitter = new NativeEventEmitter(UseSenseModule);
+
+/**
+ * Adds the typed `upload` fields to an `UPLOAD_*` event. Never throws: an
+ * event without per-item fields gets `upload: {}`.
+ */
+export function withUploadInfo(raw: UseSenseEvent): UseSenseEvent {
+  if (!raw || !isUploadEventType(raw.type)) return raw;
+  return { ...raw, upload: parseUploadInfo(raw.data) };
+}
 
 /**
  * The API base both native SDKs accept: no trailing slash, ending in `/v1`.
@@ -423,7 +445,7 @@ export class UseSense {
     const subscription = eventEmitter.addListener(
       'UseSenseEvent',
       (raw: UseSenseEvent) => {
-        callback(raw);
+        callback(withUploadInfo(raw));
       },
     );
     return {
@@ -560,7 +582,16 @@ export {
   type AppearanceLoader,
   type AppearanceCapture,
   type CaptureCopy,
+  type UploadCopy,
 } from './flows';
+
+// Per-item upload events (UPLOAD-v1).
+export {
+  parseUploadInfo,
+  isUploadEventType,
+  type UploadItemKind,
+  type UseSenseUploadInfo,
+} from './upload';
 
 // Human at Address: the address check a Flow's observation step sets up.
 // `configure` runs in native host code (see README); the rest is here.

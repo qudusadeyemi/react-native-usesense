@@ -247,6 +247,45 @@ const copy: FlowCopy = {
 await UseSenseFlows.runFlow({ flowRunId, sdkToken, appearance, copy });
 ```
 
+### Upload copy (`copy.upload`)
+
+`copy.upload` (`UploadCopy`) holds the words shown while photos and files send:
+the thumbnail tray, the inline upload card and the face scan upload sheet. It is
+separate from `copy.capture.upload`. Every key is optional; native SDKs before
+the upload update ignore it. Placeholders (`{item}`, `{sent}`, `{total}`,
+`{n}`, `{added}`, `{sending}`, `{waiting}`) are filled by the native SDK.
+
+| Key | Default |
+|---|---|
+| `preparing` | Getting your photo ready |
+| `sending` | Sending your {item} |
+| `sendingSize` | {sent} of {total} |
+| `checking` | Checking it can be read |
+| `checkingPhoto` | Checking your photo |
+| `checkingHint` | Usually under 10 seconds |
+| `checkingHintLong` | This can take up to 20 seconds |
+| `added` | Photo {n} added |
+| `documentAdded` | Document received |
+| `slow` | This is taking longer than usual |
+| `verySlow` | Still sending. Keep waiting, or try again on a better connection. |
+| `keepWaiting` | Keep waiting |
+| `offline` | You're offline. Your photos are saved and will send when you're back online. |
+| `failed` | Couldn't send this {item}. Your {item} is saved. |
+| `retry` | Try again |
+| `retake` | Retake photo {n} |
+| `cancel` | Cancel |
+| `waiting` | Finishing your uploads |
+| `summary` | {added} added · {sending} sending · {waiting} waiting |
+| `itemPhoto` | photo |
+| `itemDocument` | document |
+| `itemScan` | scan |
+
+```typescript
+copy: {
+  upload: { waiting: 'Almost there', sendingSize: '{sent} / {total}' },
+},
+```
+
 Full reference: [`docs/WHITE_LABEL.md` in the web SDK](https://github.com/qudusadeyemi/usesense-web-sdk/blob/main/docs/WHITE_LABEL.md).
 
 ## Silent device check (Your KYC)
@@ -699,7 +738,10 @@ const subscription = UseSense.addListener((event: UseSenseEvent) => {
     case 'UPLOAD_STARTED':
     case 'UPLOAD_PROGRESS':
     case 'UPLOAD_COMPLETED':
-      // Show upload spinner
+      // Per item from the upload update: event.upload?.percent (0 to 100)
+      break;
+    case 'UPLOAD_FAILED':
+      console.warn('Upload failed:', event.upload?.itemId, event.upload?.reason);
       break;
     case 'DECISION_RECEIVED':
       console.log('Verdict received from server');
@@ -718,9 +760,32 @@ Full event list: `SESSION_CREATED`, `PERMISSIONS_REQUESTED`,
 `PERMISSIONS_GRANTED`, `PERMISSIONS_DENIED`, `CAPTURE_STARTED`,
 `FRAME_CAPTURED`, `CAPTURE_COMPLETED`, `AUDIO_RECORD_STARTED`,
 `AUDIO_RECORD_COMPLETED`, `CHALLENGE_STARTED`, `CHALLENGE_COMPLETED`,
-`UPLOAD_STARTED`, `UPLOAD_PROGRESS`, `UPLOAD_COMPLETED`,
+`UPLOAD_STARTED`, `UPLOAD_PROGRESS`, `UPLOAD_COMPLETED`, `UPLOAD_FAILED`,
 `COMPLETE_STARTED`, `DECISION_RECEIVED`, `IMAGE_QUALITY_CHECK`,
 `ERROR`.
+
+### Per-item upload events
+
+From the native SDKs with the upload update, `UPLOAD_STARTED`,
+`UPLOAD_PROGRESS` and `UPLOAD_COMPLETED` fire for every upload item (face scan,
+documents, proof of address, frontage and door photos, door keyframes, video),
+not only the face scan, and `UPLOAD_FAILED` is new (the run stays open). Every
+`UPLOAD_*` event carries `event.upload` (`UseSenseUploadInfo`), parsed from
+`event.data`:
+
+| Field | Wire key | Type |
+|---|---|---|
+| `itemId` | `item_id` | `string`, the same on every event for one item |
+| `kind` / `kindName` | `kind` | `UploadItemKind` (`face_scan`, `document`, `proof_of_address`, `frontage_photo`, `door_photo`, `door_keyframe`, `video`) / the raw string |
+| `bytesSent` | `bytes_sent` | `number` |
+| `bytesTotal` | `bytes_total` | `number` |
+| `percent` | `percent` | `number`, 0 to 100 |
+| `reason` | `reason` | `string` (`UPLOAD_FAILED`) |
+| `retryable` | `retryable` | `boolean` (`UPLOAD_FAILED`) |
+
+Every field is optional. Older native SDKs send none, so `event.upload` is `{}`.
+iOS sends the values as strings and Android as numbers and booleans; `upload`
+reads both. `parseUploadInfo(data)` is exported for your own parsing.
 
 ## Error handling
 

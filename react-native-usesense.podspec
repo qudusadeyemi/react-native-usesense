@@ -16,7 +16,11 @@ Pod::Spec.new do |s|
   s.platforms    = { :ios => "15.0" }
   s.swift_version = "5.9"
 
-  s.source_files = "ios/**/*.{swift,h,m}"
+  # Top level of ios/ only: ios/Frameworks holds the vendored frameworks, whose
+  # headers must not compile as this pod's sources. (An exclude_files on
+  # ios/Frameworks also strips vendored_frameworks: CocoaPods then installs
+  # without the SDK and the bridge cannot find UseSenseSDK.)
+  s.source_files = "ios/*.{swift,h,m}"
 
   # Native UseSense iOS SDK, vendored. CocoaPods Trunk is read-only from
   # 2026-12-02, so this package ships the native frameworks instead of naming
@@ -59,5 +63,4 @@ Pod::Spec.new do |s|
   s.vendored_frameworks = ["ios/Frameworks/UseSenseSDK.xcframework"] +
                           (usesense_address ? ["ios/Frameworks/UseSenseAddress.xcframework"] : [])
   s.preserve_paths = "ios/Frameworks/**/*", "ios/native-ios.json", "ios/fetch-ios-frameworks.sh"
-  s.exclude_files = "ios/Frameworks/**/*"
 end

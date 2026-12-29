@@ -222,6 +222,11 @@ describe('native version pins (M7)', () => {
     expect(spec).toContain('ios/native-ios.json');
     expect(spec).toContain('Frameworks/UseSenseSDK.xcframework');
     expect(spec).not.toMatch(/s\.dependency\s+["']UseSenseSDK["']/);
+    // An exclude_files covering ios/Frameworks also strips vendored_frameworks:
+    // pod install then succeeds without the SDK and the app cannot compile
+    // ("Unable to find module dependency: 'UseSenseSDK'", 4.15.0 device test).
+    expect(spec).not.toMatch(/exclude_files[^\n]*Frameworks/);
+    expect(spec).toContain('s.source_files = "ios/*.{swift,h,m}"');
     const fetch = read('ios/fetch-ios-frameworks.sh');
     expect(fetch).toContain('sha256');
     expect(fetch).toContain('USESENSE_IOS_FRAMEWORKS');

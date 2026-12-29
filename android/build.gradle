@@ -102,6 +102,12 @@ dependencies {
     // compiles against, so the override has to be here. Unset (CI, every
     // published install) it is the pin.
     implementation "ai.usesense:sdk:${rootProject.findProperty('useSenseNativeVersion') ?: '4.16.1'}"
+    // Human at Address lives in its own artifact, released with the SDK at the
+    // same version. Only with useSenseAddress=true (usesense-address.gradle).
+    if (project.ext.usesenseAddressEnabled) {
+        def usesenseCore = configurations.implementation.dependencies.find { it.group == 'ai.usesense' && it.name == 'sdk' }
+        implementation "ai.usesense:sdk-address:${usesenseCore.version}"
+    }
 
     implementation "org.jetbrains.kotlin:kotlin-stdlib:${safeExtGet('kotlinVersion', '2.0.0')}"
 }

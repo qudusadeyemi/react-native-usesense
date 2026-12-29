@@ -29,6 +29,10 @@ def usesenseFlag = { String name, boolean fallback ->
 }
 
 def usesenseAddressEnabled = usesenseFlag('useSenseAddress', false)
+// build.gradle adds ai.usesense:sdk-address (same version as ai.usesense:sdk)
+// only when this is true, so an app without address checks never merges its
+// location permissions.
+ext.usesenseAddressEnabled = usesenseAddressEnabled
 def usesenseAddressCheckEnabled = usesenseAddressEnabled && usesenseFlag('useSenseAddressConfigureCheck', true)
 
 android {

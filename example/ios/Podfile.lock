@@ -1242,7 +1242,7 @@ PODS:
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
     - Yoga
-  - react-native-usesense (2.10.1):
+  - react-native-usesense (2.12.0):
     - DoubleConversion
     - glog
     - hermes-engine

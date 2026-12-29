@@ -47,7 +47,9 @@ describe('Android', () => {
   });
 
   it('only the real bridge touches the native address package', () => {
-    expect(real).toContain('import com.usesense.sdk.address.UseSenseAddress');
+    // The native API is AddressCheck in ai.usesense:sdk-address.
+    expect(real).toContain('import com.usesense.sdk.address.AddressCheck');
+    expect(real).not.toMatch(/\bUseSenseAddress\./);
     expect(stub).not.toMatch(/^import com\.usesense\.sdk\.address/m);
   });
 
@@ -116,7 +118,7 @@ describe('iOS', () => {
             return;
           }
           if (t.startsWith('///') || t.startsWith('//')) return;
-          if (/\bUseSenseAddress\.|\.awaitingObservation\b/.test(t)) {
+          if (/\bAddressCheck\.|\bimport UseSenseAddress\b|\.awaitingObservation\b/.test(t)) {
             expect(`${file}:${i + 1} gated=${depth > 0}`).toBe(`${file}:${i + 1} gated=true`);
           }
         });
@@ -201,32 +203,42 @@ const hasBash = process.platform !== 'win32' && fs.existsSync('/bin/bash');
   });
 });
 
-describe('native version pins and local-candidate overrides (M7)', () => {
+describe('native version pins (M7)', () => {
   it('Android: the library compiles against useSenseNativeVersion, defaulting to the pin', () => {
-    expect(read('android/build.gradle')).toContain(
-      `implementation "ai.usesense:sdk:\${rootProject.findProperty('useSenseNativeVersion') ?: '4.16.1'}"`,
+    expect(read('android/build.gradle')).toMatch(
+      /implementation "ai\.usesense:sdk:\$\{rootProject\.findProperty\('useSenseNativeVersion'\) \?: '\d+\.\d+\.\d+'\}"/,
     );
   });
 
-  it('iOS: the UseSenseSDK constraint follows USESENSE_NATIVE_VERSION, defaulting to the pin', () => {
-    const spec = read('react-native-usesense.podspec');
-    expect(spec).toContain('usesense_native_ios = ENV["USESENSE_NATIVE_VERSION"] || "4.14.1"');
-    expect(spec).toContain('s.dependency "UseSenseSDK", "~> #{usesense_native_ios}"');
+  it('Android: the address module is the same native version as the core', () => {
+    const gradle = read('android/build.gradle');
+    expect(gradle).toContain('if (project.ext.usesenseAddressEnabled)');
+    expect(gradle).toContain('implementation "ai.usesense:sdk-address:${usesenseCore.version}"');
   });
 
-  it('CI and the example never set the overrides, so they build on the pins', () => {
+  it('iOS: the frameworks come from ios/native-ios.json, checked by sha256', () => {
+    const spec = read('react-native-usesense.podspec');
+    expect(spec).toContain('ios/fetch-ios-frameworks.sh');
+    expect(spec).toContain('ios/native-ios.json');
+    expect(spec).toContain('Frameworks/UseSenseSDK.xcframework');
+    expect(spec).not.toMatch(/s\.dependency\s+["']UseSenseSDK["']/);
+    const fetch = read('ios/fetch-ios-frameworks.sh');
+    expect(fetch).toContain('sha256');
+    expect(fetch).toContain('USESENSE_IOS_FRAMEWORKS');
+  });
+
+  it('CI and the example never set the Android override, so they build on the pin', () => {
     expect(read('example/android/gradle.properties')).not.toMatch(/^\s*useSenseNativeVersion\s*=/m);
-    expect(read('example/ios/Podfile')).not.toMatch(/ENV\[['"]USESENSE_NATIVE_VERSION['"]\]\s*(\|\|)?=/);
     for (const wf of fs.readdirSync(path.join(ROOT, '.github/workflows'))) {
       const body = read(`.github/workflows/${wf}`);
-      expect(`${wf}: ${/useSenseNativeVersion|USESENSE_NATIVE_VERSION/.test(body)}`).toBe(`${wf}: false`);
+      expect(`${wf}: ${/useSenseNativeVersion|USESENSE_IOS_FRAMEWORKS/.test(body)}`).toBe(`${wf}: false`);
     }
   });
 
-  it('the pin script still finds both pins', () => {
+  it('the pin script knows both pins', () => {
     const py = read('scripts/native_pins.py');
     expect(py).toContain('useSenseNativeVersion');
-    expect(py).toContain('USESENSE_NATIVE_VERSION');
+    expect(py).toContain('ios/native-ios.json');
   });
 });
 

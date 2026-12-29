@@ -10,11 +10,10 @@ import {
  * Human at Address demo: the address check a Flow's observation step set up
  * on this phone, and the native progress screen.
  *
- * Behind a build flag until the native SDKs with the address module are
- * released: Android `useSenseAddress=true` in android/gradle.properties, iOS
- * `USESENSE_ADDRESS=1 pod install`, each with a native SDK that has the
- * module (see the example README). Without the flag the example builds as
- * before and this screen says the module is not in the build.
+ * The address module is opt-in: Android `useSenseAddress=true` in
+ * android/gradle.properties, iOS `USESENSE_ADDRESS=1 pod install`. The
+ * example turns both on; without them this screen says the module is not in
+ * the build.
  *
  * The native configure lines are already in MainApplication.kt and
  * AppDelegate.mm.

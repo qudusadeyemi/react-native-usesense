@@ -2,6 +2,9 @@ import Foundation
 import UIKit
 import UserNotifications
 import UseSenseSDK
+#if USESENSE_ADDRESS
+import UseSenseAddress
+#endif
 
 /// The address bridge (Human at Address) between this package and the native
 /// `UseSenseAddress` of the iOS SDK.
@@ -49,7 +52,7 @@ public final class UseSenseAddressBridge: NSObject {
         let base = apiBaseURL.flatMap(URL.init(string:)) ?? defaultAPIBaseURL
         currentAPIBaseURL = base
         currentScheme = deepLinkScheme
-        UseSenseAddress.configure(launchOptions: options,
+        AddressCheck.configure(launchOptions: options,
                                   deepLinkScheme: deepLinkScheme,
                                   apiBaseURL: base,
                                   accessWiFiInformation: accessWiFiInformation)
@@ -62,9 +65,9 @@ public final class UseSenseAddressBridge: NSObject {
     /// and returns true; false for anyone else's notification.
     @objc public static func handleNotificationResponse(_ response: UNNotificationResponse) -> Bool {
         #if USESENSE_ADDRESS
-        guard UseSenseAddress.handle(notificationResponse: response) else { return false }
+        guard AddressCheck.handle(notificationResponse: response) else { return false }
         DispatchQueue.main.async {
-            if let presenter = topViewController() { UseSenseAddress.open(from: presenter) }
+            if let presenter = topViewController() { AddressCheck.open(from: presenter) }
         }
         return true
         #else
@@ -89,7 +92,7 @@ public final class UseSenseAddressBridge: NSObject {
     /// The status as the JS bridge sends it; nil when no check runs here.
     static func status() -> [String: Any]? {
         #if USESENSE_ADDRESS
-        guard let s = UseSenseAddress.status() else { return nil }
+        guard let s = AddressCheck.status() else { return nil }
         return [
             "windowId": s.windowId as Any,
             "claimId": s.claimId as Any,
@@ -108,8 +111,8 @@ public final class UseSenseAddressBridge: NSObject {
     /// false, and shows nothing, when no check runs here.
     static func open(from presenter: UIViewController, completion: @escaping () -> Void) -> Bool {
         #if USESENSE_ADDRESS
-        guard UseSenseAddress.status() != nil else { return false }
-        UseSenseAddress.open(from: presenter, completion: completion)
+        guard AddressCheck.status() != nil else { return false }
+        AddressCheck.open(from: presenter, completion: completion)
         return true
         #else
         return false
@@ -120,8 +123,8 @@ public final class UseSenseAddressBridge: NSObject {
     /// error code and message, or nil on success.
     static func stop(completion: @escaping (_ code: String?, _ message: String?) -> Void) {
         #if USESENSE_ADDRESS
-        guard UseSenseAddress.status() != nil else { completion(nil, nil); return }
-        UseSenseAddress.stop { result in
+        guard AddressCheck.status() != nil else { completion(nil, nil); return }
+        AddressCheck.stop { result in
             switch result {
             case .success: completion(nil, nil)
             case .failure(let e): completion(e.code.rawValue, e.message)
@@ -134,7 +137,7 @@ public final class UseSenseAddressBridge: NSObject {
 
     static func clear(completion: @escaping () -> Void) {
         #if USESENSE_ADDRESS
-        UseSenseAddress.clear(completion: completion)
+        AddressCheck.clear(completion: completion)
         #else
         completion()
         #endif
@@ -147,7 +150,7 @@ public final class UseSenseAddressBridge: NSObject {
         let base = apiBaseURL.flatMap(URL.init(string:)) ?? currentAPIBaseURL
         currentAPIBaseURL = base
         currentScheme = scheme
-        UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: base)
+        AddressCheck.configure(deepLinkScheme: scheme, apiBaseURL: base)
         return true
         #else
         return false
@@ -161,10 +164,10 @@ public final class UseSenseAddressBridge: NSObject {
         #if USESENSE_ADDRESS
         if let base = apiBaseURL.flatMap(URL.init(string:)), base != currentAPIBaseURL, let scheme = currentScheme {
             currentAPIBaseURL = base
-            UseSenseAddress.configure(deepLinkScheme: scheme, apiBaseURL: base)
+            AddressCheck.configure(deepLinkScheme: scheme, apiBaseURL: base)
         }
-        guard UseSenseAddress.handle(url: url) else { return false }
-        if let presenter { UseSenseAddress.open(from: presenter) }
+        guard AddressCheck.handle(url: url) else { return false }
+        if let presenter { AddressCheck.open(from: presenter) }
         return true
         #else
         return false

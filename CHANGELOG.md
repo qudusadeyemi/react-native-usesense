@@ -4,7 +4,32 @@ All notable changes to react-native-usesense will be documented in this file.
 
 This project adheres to [Semantic Versioning](https://semver.org/).
 
-## [Unreleased]
+## [2.12.0] - 2026-12-29
+
+Native SDKs: Android `ai.usesense:sdk` 4.17.0, iOS `UseSenseSDK` 4.15.0.
+
+### Changed
+
+- **iOS installs without CocoaPods Trunk.** Trunk stopped taking new versions
+  on 2 December 2026, so the native iOS SDK now ships inside this package as
+  prebuilt XCFrameworks (`ios/Frameworks`, pinned by version and sha256 in
+  `ios/native-ios.json`). `pod install` resolves nothing from Trunk, and
+  MediaPipe (face mesh) is linked into the framework. A git or path install
+  downloads the pinned zips from the iOS release and checks them.
+- **The address module is opt-in on both platforms**: `useSenseAddress=true`
+  (Gradle) adds `ai.usesense:sdk-address`; `USESENSE_ADDRESS=1 pod install`
+  adds `UseSenseAddress.xcframework`. Apps without it carry no location code.
+
+### Fixed
+
+- The address bridge called `UseSenseAddress`, which the native SDKs do not
+  have; it now calls their `AddressCheck` (Android and iOS). Android also
+  never added `ai.usesense:sdk-address`, so the bridge could not compile.
+
+### Removed
+
+- `USESENSE_NATIVE_VERSION`: the iOS SDK version is the one in
+  `ios/native-ios.json`. For a local candidate, `USESENSE_IOS_FRAMEWORKS=<dir>`.
 
 ### Added
 
@@ -28,15 +53,11 @@ This project adheres to [Semantic Versioning](https://semver.org/).
   missing: a Gradle task reads the app's `Application` class, an Xcode build
   phase reads the AppDelegate.
 
-### Notes
+### Known gaps
 
-- The address module ships in native SDKs not released yet (expected Android
-  4.17.0, iOS 4.15.0; the real numbers follow the native release). Until this
-  package pins them, the bridge is compiled only with `useSenseAddress=true`
-  plus `useSenseNativeVersion=<candidate>` (Gradle) or `USESENSE_ADDRESS=1 pod
-  install` (plus `USESENSE_NATIVE_VERSION=<candidate>` for a `:path` pod past
-  the pin); otherwise every address call behaves as if no check ran. Native
-  pins are unchanged. See RELEASING.md, "Human at Address".
+- Push wake-ups for address observation (`setPushToken`, background push
+  handling) are not bridged yet; observation relies on location and
+  background tasks.
 
 ## [2.10.1] - 2026-11-21
 

@@ -84,10 +84,12 @@ stack navigator, so the only native modules are the plugin and AsyncStorage.
 - A Flow run that hands back `pendingReason: 'awaiting_observation'`
   opens this screen
 
-The address bridge is behind a build flag until the native SDKs with the
-address module are released, so the example builds against the pinned
-ones. Without the flag the screen says the module is not in the build.
-To try it with a native candidate:
+The address module is opt-in for apps; the example turns it on
+(`useSenseAddress=true` in `android/gradle.properties`,
+`ENV['USESENSE_ADDRESS'] ||= '1'` in `ios/Podfile`). Without it the screen
+says the module is not in the build.
+
+To try a native candidate:
 
 - **Android:** publish the Android SDK candidate to Maven Local
   (`./gradlew :sdk:publishToMavenLocal` in the SDK repo, with a version
@@ -97,16 +99,12 @@ To try it with a native candidate:
   line to the candidate; a dependency in `android/app/build.gradle` alone
   does not, because the library module compiles against its own pin and
   then fails on `com.usesense.sdk.address`.
-- **iOS:** add `pod 'UseSenseSDK', :path => '<path to usesense-ios-sdk>'`
-  and `pod 'UseSenseMediaPipe', :path => '<same path>'` to the target in
-  `ios/Podfile`, then run
-  `USESENSE_ADDRESS=1 USESENSE_NATIVE_VERSION=<the local podspec's version> pod install`.
-  CocoaPods resolves one `UseSenseSDK` for the app, and the library's
-  `~> 4.14.1` refuses a local pod versioned 4.15.0;
-  `USESENSE_NATIVE_VERSION` moves that constraint to the candidate. Leave
-  it unset when the local podspec still says 4.14.x.
+- **iOS:** build the candidate's XCFrameworks (`scripts/build-xcframeworks.sh`
+  in the SDK repo, or download a draft release's zips), then run
+  `USESENSE_IOS_FRAMEWORKS=<that folder> USESENSE_ADDRESS=1 pod install`.
+  The zips must match the sha256 in `ios/native-ios.json`.
 
-CI never sets `useSenseNativeVersion` or `USESENSE_NATIVE_VERSION`, so it
+CI never sets `useSenseNativeVersion` or `USESENSE_IOS_FRAMEWORKS`, so it
 builds against the pins.
 
 `RNUseSenseAddress.configure` is already in `MainApplication.kt` and

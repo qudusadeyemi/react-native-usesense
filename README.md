@@ -47,9 +47,10 @@ yarn add react-native-usesense
 cd ios && pod install
 ```
 
-The native Sense iOS SDK is installed automatically as a CocoaPod
-dependency from the public CocoaPods trunk (`UseSenseSDK`, pinned to
-`~> 4.14.1`). Add required permissions to your `Info.plist`:
+The native Sense iOS SDK ships inside this package as prebuilt XCFrameworks
+(pinned by version and sha256 in `ios/native-ios.json`), so `pod install`
+needs nothing from CocoaPods Trunk, which stopped taking new versions on
+2 December 2026. Add required permissions to your `Info.plist`:
 
 ```xml
 <key>NSCameraUsageDescription</key>
@@ -299,18 +300,13 @@ resolves with `state: 'pending'` and `pendingReason: 'awaiting_observation'`; th
 decision reaches your server by webhook later. `UseSenseAddress` shows the check's
 progress, stops it, and handles the reminder links.
 
-> **Availability.** The address module ships in the native SDKs expected as
-> Android 4.17.0 and iOS 4.15.0 (the real numbers follow the native release),
-> which are not released yet. Until a release of this package pins them, the
-> address bridge is compiled only when you opt in against a native SDK that has
-> the module. Android, in `android/gradle.properties`: `useSenseAddress=true`
-> and `useSenseNativeVersion=<that version>` (the library compiles against its
-> own `ai.usesense:sdk` line, which an app-level dependency does not change).
-> iOS: `USESENSE_ADDRESS=1 pod install`, plus
-> `USESENSE_NATIVE_VERSION=<that version>` when a `:path` `UseSenseSDK` is
-> versioned past this package's `~> 4.14.1`.
-> Without the opt-in every `UseSenseAddress` call behaves as if no check ran on
-> the phone, and the native lines below compile and do nothing.
+> **Opt in.** The address module is optional, because it adds location
+> permissions and APIs your app must justify in store review. Turn it on in
+> both apps: Android, `useSenseAddress=true` in `android/gradle.properties`
+> (adds `ai.usesense:sdk-address`); iOS, `USESENSE_ADDRESS=1 pod install`
+> (adds the vendored `UseSenseAddress` framework). Without the opt-in every
+> `UseSenseAddress` call behaves as if no check ran on the phone, and the
+> native lines below compile and do nothing.
 
 ### 1. The two native lines (required)
 

@@ -38,3 +38,7 @@ Thumbs.db
 
 # Turborepo
 .turbo/
+
+# Native iOS frameworks: fetched by ios/fetch-ios-frameworks.sh, shipped in
+# the npm package (package.json "files"), never committed.
+ios/Frameworks/

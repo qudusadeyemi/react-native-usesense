@@ -1262,7 +1262,6 @@ PODS:
     - ReactCodegen
     - ReactCommon/turbomodule/bridging
     - ReactCommon/turbomodule/core
-    - UseSenseSDK (~> 4.14.1)
     - Yoga
   - React-nativeconfig (0.76.5)
   - React-NativeModulesApple (0.76.5):
@@ -1553,9 +1552,6 @@ PODS:
     - ReactCommon/turbomodule/core
     - Yoga
   - SocketRocket (0.7.1)
-  - UseSenseMediaPipe (4.14.1)
-  - UseSenseSDK (4.14.1):
-    - UseSenseMediaPipe (= 4.14.1)
   - Yoga (0.0.0)
 
 DEPENDENCIES:
@@ -1630,8 +1626,6 @@ DEPENDENCIES:
 SPEC REPOS:
   trunk:
     - SocketRocket
-    - UseSenseMediaPipe
-    - UseSenseSDK
 
 EXTERNAL SOURCES:
   boost:
@@ -1832,8 +1826,6 @@ SPEC CHECKSUMS:
   ReactCommon: 5809a8ee421b7219221a475b78180f8f34b5c5ec
   RNCAsyncStorage: f27db574d8d0d56438ec4e9ba345872f2d0f29f4
   SocketRocket: d4aabe649be1e368d1318fdf28a022d714d65748
-  UseSenseMediaPipe: 3cae6ef1eeaa6989aa73fd99bf10bb50de43fe30
-  UseSenseSDK: 337503ad7ae79e9bd5fce007299c1c463ed40401
   Yoga: fcc198acd4a55599b3468cfb6ebc526baff5f06e
 
 PODFILE CHECKSUM: e81993c1cbec759fef126269f0ff8615e23177cc

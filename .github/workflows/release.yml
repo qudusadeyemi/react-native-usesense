@@ -26,6 +26,13 @@ jobs:
       - run: npm run typecheck
       - run: npm test
 
+      # The native iOS SDK ships inside the package (CocoaPods Trunk is
+      # read-only from 2026-12-02): download the pinned frameworks and check
+      # their sha256 (ios/native-ios.json). Fails if the pinned iOS release is
+      # still a draft, so the wrapper never ships ahead of the native SDK.
+      - name: Bundle the native iOS frameworks
+        run: bash ios/fetch-ios-frameworks.sh ios/native-ios.json ios/Frameworks
+
       - name: Publish to npm
         run: npm publish
         env:
